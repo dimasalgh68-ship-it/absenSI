@@ -33,18 +33,14 @@
 #include <MFRC522.h>
 
 // --------------------------------------------------------------------------------------
-// 1. KONFIGURASI WI-FI & ALAMAT SERVER
+// 1. KONFIGURASI WI-FI & ALAMAT SERVER VPS (24/7 ONLINE CLOUD)
 // --------------------------------------------------------------------------------------
 const char* WIFI_SSID     = "abun";       // Ganti dengan SSID Wi-Fi sekolah / router
 const char* WIFI_PASSWORD = "abunsungkar";   // Ganti dengan password Wi-Fi
 
-// IP Komputer Server (Pastikan laptop/PC server dan ESP32 di jaringan Wi-Fi yang sama)
-const char* SERVER_HOST   = "10.70.121.148"; 
-const int   SERVER_PORT   = 3001;
-
-// Endpoint API server untuk menerima tap RFID
-const String API_URL      = "http://" + String(SERVER_HOST) + ":" + String(SERVER_PORT) + "/api/rfid/tap";
-const String PING_URL     = "http://" + String(SERVER_HOST) + ":" + String(SERVER_PORT) + "/api/rfid/ping";
+// URL Server VPS Cloud 24/7 (Menggunakan HTTPS Aman Cloudflare Tunnel)
+const String API_URL      = "https://usually-gone-anaheim-low.trycloudflare.com/api/rfid/tap";
+const String PING_URL     = "https://usually-gone-anaheim-low.trycloudflare.com/api/rfid/ping";
 
 // --------------------------------------------------------------------------------------
 // 2. DEFINISI PIN HARDWARE (ESP32 VSPI)
