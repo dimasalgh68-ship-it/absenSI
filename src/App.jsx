@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
-import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, NavLink, Link } from 'react-router-dom';
 import toast, { Toaster } from 'react-hot-toast';
-import { Camera, Users, ClipboardList, BarChart3, BookOpen, GraduationCap, Settings, Tv, LogOut, Loader } from 'lucide-react';
+import {
+  Camera, Users, ClipboardList, BarChart3, BookOpen,
+  GraduationCap, Settings, Tv, LogOut, Loader, Menu, ShieldCheck
+} from 'lucide-react';
 import { getSettings, checkAuthMe, logoutAdmin } from './api';
 import AbsenPage from './pages/AbsenPage';
 import DaftarPage from './pages/DaftarPage';
@@ -10,12 +13,15 @@ import DashboardPage from './pages/DashboardPage';
 import KelasPage from './pages/KelasPage';
 import SettingsPage from './pages/SettingsPage';
 import TvKioskPage from './pages/TvKioskPage';
+import KioskPortalPage from './pages/KioskPortalPage';
 import LoginPage from './pages/LoginPage';
 import './App.css';
 
-function DashboardLayout({ children, onLogout }) {
+function DashboardLayout({ children, onLogout, adminUser }) {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [schoolInfo, setSchoolInfo] = useState({
-    schoolName: 'AbsenSI',
+    schoolName: 'SMA Negeri 1 Indonesia',
     academicYear: '2026/2027',
     semester: 'Ganjil',
   });
@@ -32,73 +38,236 @@ function DashboardLayout({ children, onLogout }) {
     return () => window.removeEventListener('settingsUpdated', handleUpdate);
   }, []);
 
+  useEffect(() => {
+    document.body.classList.toggle('sidebar-collapse', sidebarCollapsed);
+    document.body.classList.toggle('sidebar-open', mobileMenuOpen);
+    return () => {
+      document.body.classList.remove('sidebar-collapse', 'sidebar-open');
+    };
+  }, [sidebarCollapsed, mobileMenuOpen]);
+
+  function handleToggleSidebar(e) {
+    e.preventDefault();
+    if (window.innerWidth <= 991) {
+      setMobileMenuOpen(v => !v);
+    } else {
+      setSidebarCollapsed(v => !v);
+    }
+  }
+
   return (
-    <div className="layout">
-      {/* Sidebar */}
-      <aside className="sidebar">
-        <div className="sidebar-brand">
-          <BookOpen size={28} />
-          <div>
-            <div className="brand-title" style={{fontSize:'1.05rem', lineHeight:1.2}}>
+    <div className="wrapper">
+      {/* AdminLTE Top Navbar */}
+      <nav className="main-header navbar navbar-expand navbar-white navbar-light">
+        <ul className="navbar-nav">
+          <li className="nav-item">
+            <a
+              className="nav-link"
+              href="#toggle"
+              role="button"
+              onClick={handleToggleSidebar}
+              title="Toggle Sidebar"
+            >
+              <Menu size={18} />
+            </a>
+          </li>
+          <li className="nav-item d-none d-sm-inline-block">
+            <Link to="/" className="nav-link font-weight-bold text-dark">
               {schoolInfo.schoolName || 'AbsenSI'}
-            </div>
-            <div className="brand-sub">
-              {schoolInfo.academicYear} · Sem. {schoolInfo.semester}
-            </div>
-          </div>
-        </div>
-        <nav className="sidebar-nav">
-          <NavLink to="/" end className={({isActive}) => `nav-item ${isActive?'active':''}`}>
-            <BarChart3 size={20} /> Dashboard
-          </NavLink>
-          <NavLink to="/absen" className={({isActive}) => `nav-item ${isActive?'active':''}`}>
-            <Camera size={20} /> Absensi Selfie
-          </NavLink>
-          <NavLink to="/daftar" className={({isActive}) => `nav-item ${isActive?'active':''}`}>
-            <Users size={20} /> Daftar Murid
-          </NavLink>
-          <NavLink to="/kelas" className={({isActive}) => `nav-item ${isActive?'active':''}`}>
-            <GraduationCap size={20} /> Daftar Kelas
-          </NavLink>
-          <NavLink to="/rekap" className={({isActive}) => `nav-item ${isActive?'active':''}`}>
-            <ClipboardList size={20} /> Rekap Kehadiran
-          </NavLink>
-          <NavLink to="/pengaturan" className={({isActive}) => `nav-item ${isActive?'active':''}`}>
-            <Settings size={20} /> Pengaturan
-          </NavLink>
+            </Link>
+          </li>
+          <li className="nav-item d-none d-md-inline-block">
+            <Link to="/tv" className="nav-link text-primary">
+              <Tv size={15} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+              Mode Layar TV
+            </Link>
+          </li>
+        </ul>
 
-          <div style={{margin: '12px 0 8px 0', borderTop: '1px solid rgba(255,255,255,0.1)'}}></div>
+        <ul className="navbar-nav ml-auto align-items-center" style={{ gap: 8 }}>
+          <li className="nav-item d-none d-sm-inline-block">
+            <span className="badge badge-light border px-2 py-1" style={{ fontSize: '0.8rem' }}>
+              TA {schoolInfo.academicYear} · Sem. {schoolInfo.semester}
+            </span>
+          </li>
+          <li className="nav-item d-none d-sm-inline-block">
+            <span className="badge badge-success px-2 py-1" style={{ fontSize: '0.78rem' }}>
+              <ShieldCheck size={12} style={{ verticalAlign: '-1px', marginRight: 4 }} />
+              {adminUser?.username || 'admin'}
+            </span>
+          </li>
+          <li className="nav-item">
+            <button
+              type="button"
+              onClick={onLogout}
+              className="btn btn-sm btn-outline-danger d-flex align-items-center"
+              style={{ gap: 5, fontWeight: 600 }}
+              title="Kunci dashboard & keluar"
+            >
+              <LogOut size={14} />
+              <span className="d-none d-sm-inline">Keluar</span>
+            </button>
+          </li>
+        </ul>
+      </nav>
 
-          <NavLink to="/tv" className="nav-item nav-tv-highlight" title="Buka Mode Layar TV Kiosk">
-            <Tv size={20} />
-            <span style={{flex:1}}>Mode Layar TV</span>
-            <span className="badge-tv">Kiosk</span>
-          </NavLink>
-        </nav>
-        <div className="sidebar-footer" style={{flexDirection:'column', alignItems:'stretch', gap:8}}>
-          <button
-            onClick={onLogout}
-            style={{
-              display:'flex', alignItems:'center', justifyContent:'center', gap:8,
-              width:'100%', padding:'8px 10px', borderRadius:8,
-              background:'rgba(239, 68, 68, 0.12)', border:'1px solid rgba(239, 68, 68, 0.25)',
-              color:'#f87171', fontSize:'0.82rem', fontWeight:600, cursor:'pointer'
-            }}
-            title="Kunci dashboard & keluar"
+      {/* AdminLTE Main Sidebar */}
+      <aside className="main-sidebar sidebar-dark-primary elevation-4">
+        <Link to="/" className="brand-link d-flex align-items-center" style={{ gap: 10 }}>
+          <span
+            className="brand-image img-circle elevation-2 d-flex align-items-center justify-content-center bg-primary text-white"
+            style={{ width: 34, height: 34, marginLeft: 8 }}
           >
-            <LogOut size={15} /> Keluar (Kunci)
-          </button>
-          <div style={{display:'flex', alignItems:'center', gap:8}}>
-            <div className="status-dot"></div>
-            <span>Server aktif</span>
+            <BookOpen size={18} />
+          </span>
+          <span className="brand-text font-weight-bold" style={{ fontSize: '1.05rem' }}>
+            AbsenSI <small style={{ fontSize: '0.7rem', opacity: 0.7 }}>LTE</small>
+          </span>
+        </Link>
+
+        <div className="sidebar">
+          {/* Sidebar User Panel */}
+          <div className="user-panel mt-3 pb-3 mb-3 d-flex align-items-center">
+            <div className="image">
+              <div
+                className="img-circle elevation-2 d-flex align-items-center justify-content-center bg-indigo text-white font-weight-bold"
+                style={{ width: 34, height: 34, fontSize: '0.9rem' }}
+              >
+                {(adminUser?.name || 'A')[0].toUpperCase()}
+              </div>
+            </div>
+            <div className="info">
+              <span className="d-block text-white" style={{ fontSize: '0.88rem', fontWeight: 600 }}>
+                {adminUser?.name || 'Administrator'}
+              </span>
+              <span className="d-block text-success" style={{ fontSize: '0.72rem' }}>
+                ● Online
+              </span>
+            </div>
           </div>
+
+          {/* Sidebar Navigation Menu */}
+          <nav className="mt-2">
+            <ul className="nav nav-pills nav-sidebar flex-column" role="menu">
+              <li className="nav-header" style={{ fontSize: '0.72rem', letterSpacing: '0.5px' }}>
+                MENU UTAMA
+              </li>
+              <li className="nav-item">
+                <NavLink
+                  to="/"
+                  end
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={({ isActive }) => `nav-link d-flex align-items-center ${isActive ? 'active' : ''}`}
+                  style={{ gap: 10 }}
+                >
+                  <BarChart3 size={18} className="nav-icon" />
+                  <p>Dashboard</p>
+                </NavLink>
+              </li>
+              <li className="nav-item">
+                <NavLink
+                  to="/absen"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={({ isActive }) => `nav-link d-flex align-items-center ${isActive ? 'active' : ''}`}
+                  style={{ gap: 10 }}
+                >
+                  <Camera size={18} className="nav-icon" />
+                  <p>Absensi Selfie & RFID</p>
+                </NavLink>
+              </li>
+              <li className="nav-item">
+                <NavLink
+                  to="/daftar"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={({ isActive }) => `nav-link d-flex align-items-center ${isActive ? 'active' : ''}`}
+                  style={{ gap: 10 }}
+                >
+                  <Users size={18} className="nav-icon" />
+                  <p>Daftar Murid</p>
+                </NavLink>
+              </li>
+              <li className="nav-item">
+                <NavLink
+                  to="/kelas"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={({ isActive }) => `nav-link d-flex align-items-center ${isActive ? 'active' : ''}`}
+                  style={{ gap: 10 }}
+                >
+                  <GraduationCap size={18} className="nav-icon" />
+                  <p>Daftar Kelas</p>
+                </NavLink>
+              </li>
+              <li className="nav-item">
+                <NavLink
+                  to="/rekap"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={({ isActive }) => `nav-link d-flex align-items-center ${isActive ? 'active' : ''}`}
+                  style={{ gap: 10 }}
+                >
+                  <ClipboardList size={18} className="nav-icon" />
+                  <p>Rekap Kehadiran</p>
+                </NavLink>
+              </li>
+
+              <li className="nav-header mt-2" style={{ fontSize: '0.72rem', letterSpacing: '0.5px' }}>
+                SISTEM & DISPLAY
+              </li>
+              <li className="nav-item">
+                <NavLink
+                  to="/pengaturan"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={({ isActive }) => `nav-link d-flex align-items-center ${isActive ? 'active' : ''}`}
+                  style={{ gap: 10 }}
+                >
+                  <Settings size={18} className="nav-icon" />
+                  <p>Pengaturan</p>
+                </NavLink>
+              </li>
+              <li className="nav-item">
+                <NavLink
+                  to="/tv"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="nav-link d-flex align-items-center bg-gradient-success text-white mt-1"
+                  style={{ gap: 10 }}
+                  title="Buka Mode Layar TV Kiosk"
+                >
+                  <Tv size={18} className="nav-icon" />
+                  <p>
+                    Mode Layar TV
+                    <span className="right badge badge-light text-success">Kiosk</span>
+                  </p>
+                </NavLink>
+              </li>
+            </ul>
+          </nav>
         </div>
       </aside>
 
-      {/* Main Content */}
-      <main className="main">
-        {children}
-      </main>
+      {/* Backdrop overlay on mobile when sidebar is open */}
+      {mobileMenuOpen && (
+        <div
+          id="sidebar-overlay"
+          style={{ display: 'block' }}
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+
+      {/* AdminLTE Content Wrapper */}
+      <div className="content-wrapper" style={{ minHeight: 'calc(100vh - 114px)' }}>
+        <section className="content pt-3 pb-4">
+          <div className="container-fluid">{children}</div>
+        </section>
+      </div>
+
+      {/* AdminLTE Footer */}
+      <footer className="main-footer d-flex justify-content-between align-items-center flex-wrap" style={{ fontSize: '0.84rem' }}>
+        <div>
+          <strong>{schoolInfo.schoolName || 'AbsenSI'}</strong> · Sistem Absensi Pintar (RFID + AI Wajah)
+        </div>
+        <div className="text-muted">
+          <b>AdminLTE</b> 3.2 · Server Aktif
+        </div>
+      </footer>
     </div>
   );
 }
@@ -125,7 +294,7 @@ export default function App() {
   function Protected({ children }) {
     if (authChecking) {
       return (
-        <div style={{minHeight:'100vh', display:'flex', alignItems:'center', justifyContent:'center', background:'#0f172a', color:'#fff', gap:10}}>
+        <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0f172a', color: '#fff', gap: 10 }}>
           <Loader size={24} className="spin" /> Memeriksa sesi admin...
         </div>
       );
@@ -133,18 +302,26 @@ export default function App() {
     if (!adminUser) {
       return <LoginPage onLoginSuccess={(u) => setAdminUser(u)} />;
     }
-    return <DashboardLayout onLogout={handleLogout}>{children}</DashboardLayout>;
+    return (
+      <DashboardLayout onLogout={handleLogout} adminUser={adminUser}>
+        {children}
+      </DashboardLayout>
+    );
   }
 
   return (
     <BrowserRouter>
       <Toaster position="top-center" toastOptions={{ duration: 3000 }} />
       <Routes>
-        {/* Halaman Khusus TV Kiosk — TERBUKA UNTUK MURID, TANPA LOGIN & TANPA SIDEBAR */}
+        {/* Halaman Beranda Launcher Kiosk 2 Aplikasi (Admin & Absensi) */}
+        <Route path="/portal" element={<KioskPortalPage />} />
+        <Route path="/beranda" element={<KioskPortalPage />} />
+
+        {/* Halaman Khusus TV Kiosk — TERBUKA UNTUK MURID, TANPA LOGIN & TANPA ADMINLTE */}
         <Route path="/tv" element={<TvKioskPage />} />
         <Route path="/kiosk" element={<TvKioskPage />} />
 
-        {/* Halaman Admin dengan Auth & Sidebar Dashboard */}
+        {/* Halaman Admin dengan Auth & AdminLTE 3 Dashboard */}
         <Route path="/" element={<Protected><DashboardPage /></Protected>} />
         <Route path="/absen" element={<Protected><AbsenPage /></Protected>} />
         <Route path="/daftar" element={<Protected><DaftarPage /></Protected>} />

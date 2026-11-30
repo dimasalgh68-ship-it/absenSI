@@ -8,7 +8,7 @@ import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
-const PORT = 3001;
+const PORT = process.env.PORT || 3001;
 
 function hashPassword(pwd) {
   return crypto.createHash('sha256').update(String(pwd)).digest('hex');
@@ -512,6 +512,16 @@ app.put('/api/auth/password', (req, res) => {
   writeDB(db);
   res.json({ ok: true, message: 'Password admin berhasil diperbarui' });
 });
+
+// Serve frontend static build (dist) untuk single-service cloud 24/7
+const distPath = path.join(__dirname, 'dist');
+if (fs.existsSync(distPath)) {
+  app.use(express.static(distPath));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api')) return next();
+    res.sendFile(path.join(distPath, 'index.html'));
+  });
+}
 
 if (!IS_VERCEL) {
   app.listen(PORT, '0.0.0.0', () => {

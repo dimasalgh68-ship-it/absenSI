@@ -6,9 +6,10 @@ import toast from 'react-hot-toast';
 import { 
   UserPlus, Camera, CheckCircle, Trash2, Loader, 
   GraduationCap, CreditCard, Sparkles, RefreshCw, KeyRound,
-  Radio, AlertTriangle, ShieldCheck, Check
+  Radio, AlertTriangle, ShieldCheck, Check, SwitchCamera
 } from 'lucide-react';
 import { registerStudent, getStudents, deleteStudent, getClasses, updateStudent, getSettings } from '../api';
+import { getSavedCameraId, saveCameraId, listVideoCameras, buildVideoConstraints } from '../utils/camera';
 
 const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model';
 
@@ -68,6 +69,9 @@ export default function DaftarPage() {
   const [rfidConflict, setRfidConflict] = useState(null);
   const [lastScannedUid, setLastScannedUid] = useState(null);
   const soundEnabledRef = useRef(true);
+  const [cameras, setCameras] = useState([]);
+  const [selectedCameraId, setSelectedCameraId] = useState(() => getSavedCameraId());
+  const [facingMode, setFacingMode] = useState('user');
 
   useEffect(() => {
     loadModels();
@@ -76,6 +80,17 @@ export default function DaftarPage() {
     getSettings().then(s => {
       if (s && s.soundEnabled !== undefined) soundEnabledRef.current = s.soundEnabled;
     }).catch(() => {});
+
+    // Cek query parameter ?rfid=... jika dialihkan dari alert kartu tidak terdaftar
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      const rfidParam = searchParams.get('rfid');
+      if (rfidParam) {
+        setForm(prev => ({ ...prev, rfid: rfidParam.trim() }));
+        setLastScannedUid(rfidParam.trim());
+        toast.success(`UID Kartu ${rfidParam.trim()} otomatis diisi ke form pendaftaran`);
+      }
+    } catch {}
   }, []);
 
   // Hubungkan ke Real-time SSE Stream Server untuk ESP32 / ESP8266 IoT RFID Scanner
@@ -311,12 +326,51 @@ export default function DaftarPage() {
           <div className="webcam-sm-wrap">
             {!preview ? (
               <>
+                <div style={{display:'flex', gap:6, marginBottom:8, width:'100%'}}>
+                  <select
+                    className="form-input"
+                    style={{fontSize:'0.8rem', padding:'6px 10px'}}
+                    value={selectedCameraId}
+                    onChange={e => {
+                      setSelectedCameraId(e.target.value);
+                      saveCameraId(e.target.value);
+                    }}
+                  >
+                    <option value="">Kamera Default ({facingMode === 'user' ? 'Depan' : 'Belakang'})</option>
+                    {cameras.map(c => (
+                      <option key={c.deviceId} value={c.deviceId}>{c.label}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{padding:'6px 10px', whiteSpace:'nowrap', fontSize:'0.78rem'}}
+                    onClick={() => {
+                      if (cameras.length > 1) {
+                        const idx = cameras.findIndex(c => c.deviceId === selectedCameraId);
+                        const next = cameras[(idx + 1) % cameras.length];
+                        setSelectedCameraId(next.deviceId);
+                        saveCameraId(next.deviceId);
+                      } else {
+                        const next = facingMode === 'user' ? 'environment' : 'user';
+                        setSelectedCameraId('');
+                        saveCameraId('');
+                        setFacingMode(next);
+                      }
+                    }}
+                    title="Ganti kamera"
+                  >
+                    <SwitchCamera size={15} />
+                  </button>
+                </div>
                 <Webcam
+                  key={selectedCameraId || facingMode}
                   ref={webcamRef}
                   screenshotFormat="image/jpeg"
                   screenshotQuality={0.8}
-                  mirrored
-                  videoConstraints={{ facingMode: 'user', width: 320, height: 240 }}
+                  mirrored={!selectedCameraId && facingMode === 'user'}
+                  onUserMedia={() => listVideoCameras().then(setCameras).catch(() => {})}
+                  videoConstraints={buildVideoConstraints(selectedCameraId, 320, 240, facingMode)}
                   className="webcam-sm"
                 />
                 <button

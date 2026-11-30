@@ -24,3 +24,8 @@ dist-ssr
 *.sw?
 
 .vercel
+
+# Arduino build intermediates (keep .bin)
+*.elf
+*.map
+

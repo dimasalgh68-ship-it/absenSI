@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Users, CheckCircle, Calendar, TrendingUp, Clock, School } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Users, CheckCircle, Calendar, TrendingUp, Clock, School, ArrowRight } from 'lucide-react';
 import { getStudents, getAttendance, getSummary, getSettings } from '../api';
 
 function today() { return new Date().toISOString().slice(0, 10); }
@@ -26,7 +27,9 @@ export default function DashboardPage() {
         const activeSett = sett || settings;
         if (sett) setSettings(prev => ({ ...prev, ...sett }));
         const jamTerlambat = activeSett.jamTerlambat || '07:30';
-        const terlambatCount = attendance.filter(a => a.status === 'Terlambat' || ((a.time || '').replace('.', ':') > jamTerlambat)).length;
+        const terlambatCount = attendance.filter(
+          a => a.status === 'Terlambat' || ((a.time || '').replace('.', ':') > jamTerlambat)
+        ).length;
 
         setStats({
           students: students.length,
@@ -46,96 +49,176 @@ export default function DashboardPage() {
     : 0;
 
   return (
-    <div className="page">
-      <div className="page-header" style={{display:'flex', justifyContent:'space-between', alignItems:'flex-start', flexWrap:'wrap', gap:12}}>
-        <div>
-          <h1>Dashboard</h1>
-          <p className="page-desc">
-            <School size={14} style={{verticalAlign:'middle', marginRight:4}} />
-            <strong>{settings.schoolName}</strong> · TA {settings.academicYear} ({settings.semester}) — {new Date().toLocaleDateString('id-ID', { weekday:'long', day:'numeric', month:'long', year:'numeric' })}
-          </p>
-        </div>
-        <div style={{
-          display:'flex', alignItems:'center', gap:8, fontSize:'0.82rem',
-          padding:'6px 12px', borderRadius:10, background:'rgba(59,130,246,0.1)',
-          border:'1px solid rgba(59,130,246,0.25)', color:'#60a5fa'
-        }}>
-          <Clock size={15} />
-          <span>Jam Masuk: <strong>{settings.jamMasuk}</strong> · Batas Terlambat: <strong>{settings.jamTerlambat}</strong> · Pulang: <strong>{settings.jamPulang}</strong></span>
-        </div>
-      </div>
-
-      {/* Stat Cards */}
-      <div className="stat-grid">
-        <div className="stat-card">
-          <div className="stat-icon blue"><Users size={24} /></div>
-          <div className="stat-val">{stats.students}</div>
-          <div className="stat-label">Total Murid</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-icon green"><CheckCircle size={24} /></div>
-          <div className="stat-val">{stats.hadirHariIni}</div>
-          <div className="stat-label">Hadir Hari Ini</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-icon purple"><Calendar size={24} /></div>
-          <div className="stat-val">{stats.totalHadir}</div>
-          <div className="stat-label">Total Kehadiran</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-icon orange"><TrendingUp size={24} /></div>
-          <div className="stat-val">{pct}%</div>
-          <div className="stat-label">Kehadiran Hari Ini</div>
-        </div>
-      </div>
-
-      {/* Kehadiran bar */}
-      <div className="dash-row">
-        <div className="dash-card">
-          <h3>Kehadiran Hari Ini</h3>
-          <div className="progress-wrap">
-            <div className="progress-bar">
-              <div className="progress-fill" style={{ width: `${pct}%` }} />
-            </div>
-            <span>{stats.hadirHariIni} / {stats.students} murid</span>
+    <div className="adminlte-dashboard">
+      {/* Content Header (AdminLTE) */}
+      <div className="content-header px-0 pt-0">
+        <div className="d-flex justify-content-between align-items-center flex-wrap" style={{ gap: 12 }}>
+          <div>
+            <h1 className="m-0 font-weight-bold" style={{ fontSize: '1.6rem' }}>Dashboard</h1>
+            <p className="text-muted mb-0" style={{ fontSize: '0.88rem' }}>
+              <School size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+              <strong>{settings.schoolName}</strong> · TA {settings.academicYear} ({settings.semester}) — {new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+            </p>
           </div>
+          <div className="callout callout-info mb-0 py-2 px-3" style={{ fontSize: '0.82rem' }}>
+            <Clock size={14} className="mr-1 text-info" style={{ verticalAlign: '-2px' }} />
+            Masuk: <strong>{settings.jamMasuk}</strong> · Batas Terlambat: <strong>{settings.jamTerlambat}</strong> · Pulang: <strong>{settings.jamPulang}</strong>
+          </div>
+        </div>
+      </div>
 
-          <h3 style={{marginTop:'24px'}}>Absen Terbaru</h3>
-          {recentAbsen.length === 0
-            ? <div className="empty-state">Belum ada absensi hari ini</div>
-            : recentAbsen.map(r => (
-              <div key={r.id} className="recent-item">
-                {r.photo
-                  ? <img src={r.photo} alt="" className="thumb" />
-                  : <div className="thumb-placeholder">{r.studentName?.[0]}</div>}
-                <div>
-                  <div className="fw">{r.studentName}</div>
-                  <div className="text-muted text-sm">Kelas {r.kelas} · {r.time}</div>
-                </div>
-                <span className="badge-hadir" style={{
-                  background: (r.status === 'Terlambat' || ((r.time || '').replace('.', ':') > settings.jamTerlambat)) ? 'rgba(245, 158, 11, 0.15)' : undefined,
-                  color: (r.status === 'Terlambat' || ((r.time || '').replace('.', ':') > settings.jamTerlambat)) ? '#f59e0b' : undefined
-                }}>
-                  {(r.status === 'Terlambat' || ((r.time || '').replace('.', ':') > settings.jamTerlambat)) ? 'Terlambat' : 'Tepat Waktu'}
-                </span>
-              </div>
-            ))}
+      {/* AdminLTE Small Boxes (Stat Cards) */}
+      <div className="row">
+        <div className="col-lg-3 col-6">
+          <div className="small-box bg-info">
+            <div className="inner">
+              <h3>{stats.students}</h3>
+              <p>Total Murid</p>
+            </div>
+            <div className="icon">
+              <Users size={54} style={{ opacity: 0.25 }} />
+            </div>
+            <Link to="/daftar" className="small-box-footer">
+              Lihat Daftar Murid <ArrowRight size={13} />
+            </Link>
+          </div>
         </div>
 
-        <div className="dash-card">
-          <h3>Rekap Per Murid</h3>
-          {summary.length === 0
-            ? <div className="empty-state">Belum ada data</div>
-            : summary.map(s => (
-              <div key={s.studentId} className="summary-item">
-                <div className="student-avatar sm">{s.name[0]}</div>
-                <div>
-                  <div className="fw">{s.name}</div>
-                  <div className="text-muted text-sm">Kelas {s.kelas}</div>
-                </div>
-                <span className="hadir-count">{s.totalHadir}x hadir</span>
+        <div className="col-lg-3 col-6">
+          <div className="small-box bg-success">
+            <div className="inner">
+              <h3>{stats.hadirHariIni}</h3>
+              <p>Hadir Hari Ini</p>
+            </div>
+            <div className="icon">
+              <CheckCircle size={54} style={{ opacity: 0.25 }} />
+            </div>
+            <Link to="/rekap" className="small-box-footer">
+              Lihat Rekap Harian <ArrowRight size={13} />
+            </Link>
+          </div>
+        </div>
+
+        <div className="col-lg-3 col-6">
+          <div className="small-box bg-warning">
+            <div className="inner">
+              <h3>{pct}<sup style={{ fontSize: '20px' }}>%</sup></h3>
+              <p>Persentase Kehadiran</p>
+            </div>
+            <div className="icon">
+              <TrendingUp size={54} style={{ opacity: 0.25 }} />
+            </div>
+            <Link to="/absen" className="small-box-footer">
+              Buka Absensi <ArrowRight size={13} />
+            </Link>
+          </div>
+        </div>
+
+        <div className="col-lg-3 col-6">
+          <div className="small-box bg-primary">
+            <div className="inner">
+              <h3>{stats.totalHadir}</h3>
+              <p>Total Record Kehadiran</p>
+            </div>
+            <div className="icon">
+              <Calendar size={54} style={{ opacity: 0.25 }} />
+            </div>
+            <Link to="/kelas" className="small-box-footer">
+              Lihat Daftar Kelas <ArrowRight size={13} />
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* AdminLTE Main Row Cards */}
+      <div className="row">
+        <div className="col-lg-7">
+          <div className="card card-primary card-outline">
+            <div className="card-header">
+              <h3 className="card-title font-weight-bold">Kehadiran Hari Ini & Absen Terbaru</h3>
+            </div>
+            <div className="card-body">
+              <div className="d-flex justify-content-between mb-1" style={{ fontSize: '0.88rem' }}>
+                <span>Progress Kehadiran</span>
+                <strong>{stats.hadirHariIni} / {stats.students} murid ({pct}%)</strong>
               </div>
-            ))}
+              <div className="progress progress-sm mb-4">
+                <div
+                  className="progress-bar bg-success"
+                  role="progressbar"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+
+              {recentAbsen.length === 0 ? (
+                <div className="text-center text-muted py-4">
+                  Belum ada absensi hari ini
+                </div>
+              ) : (
+                <ul className="products-list product-list-in-card pl-2 pr-2">
+                  {recentAbsen.map(r => {
+                    const isLate = r.status === 'Terlambat' || ((r.time || '').replace('.', ':') > settings.jamTerlambat);
+                    return (
+                      <li key={r.id} className="item d-flex align-items-center justify-content-between py-2">
+                        <div className="d-flex align-items-center" style={{ gap: 12 }}>
+                          {r.photo ? (
+                            <img src={r.photo} alt="" className="img-circle elevation-1" style={{ width: 42, height: 42, objectFit: 'cover' }} />
+                          ) : (
+                            <div className="img-circle bg-primary text-white d-flex align-items-center justify-content-center font-weight-bold" style={{ width: 42, height: 42 }}>
+                              {r.studentName?.[0]}
+                            </div>
+                          )}
+                          <div>
+                            <div className="font-weight-bold">{r.studentName}</div>
+                            <div className="text-muted" style={{ fontSize: '0.82rem' }}>
+                              Kelas {r.kelas} · {r.time} WIB
+                            </div>
+                          </div>
+                        </div>
+                        <span className={`badge ${isLate ? 'badge-warning' : 'badge-success'} px-2 py-1`}>
+                          {isLate ? 'Terlambat' : 'Tepat Waktu'}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="col-lg-5">
+          <div className="card card-success card-outline">
+            <div className="card-header">
+              <h3 className="card-title font-weight-bold">Rekap Per Murid</h3>
+            </div>
+            <div className="card-body p-0">
+              {summary.length === 0 ? (
+                <div className="text-center text-muted py-4">Belum ada data murid</div>
+              ) : (
+                <table className="table table-striped table-valign-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th>Nama Murid</th>
+                      <th>Kelas</th>
+                      <th className="text-right">Total Hadir</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summary.map(s => (
+                      <tr key={s.studentId}>
+                        <td className="font-weight-bold">{s.name}</td>
+                        <td><span className="badge badge-light border">{s.kelas}</span></td>
+                        <td className="text-right">
+                          <span className="badge badge-info">{s.totalHadir}x</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </div>

@@ -7,13 +7,14 @@ import {
   Radio, ShieldCheck, CheckCircle, XCircle, Clock, 
   Calendar, School, Users, Maximize, Minimize, LogOut,
   CreditCard, Loader, AlertTriangle, Sparkles, UserX,
-  Volume2, VolumeX, Eye
+  Volume2, VolumeX, Eye, SwitchCamera, Home
 } from 'lucide-react';
 import { 
   getDescriptors, recordAttendance, getSettings, 
   getStudentByRfid, getAttendance, getStudents 
 } from '../api';
 import { speakAI } from '../utils/aiVoice';
+import { getSavedCameraId, saveCameraId, listVideoCameras, buildVideoConstraints } from '../utils/camera';
 
 const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model';
 
@@ -91,6 +92,7 @@ export default function TvKioskPage() {
   const [cardStudent, setCardStudent] = useState(null);
   const [lookingUpCard, setLookingUpCard] = useState(false);
   const [mismatchError, setMismatchError] = useState(null);
+  const [unregisteredAlert, setUnregisteredAlert] = useState(null); // { uid: string }
 
   // Hasil & History Hari Ini
   const [todayRecords, setTodayRecords] = useState([]);
@@ -99,9 +101,14 @@ export default function TvKioskPage() {
   const [modelsLoaded, setModelsLoaded] = useState(false);
   const [allStudents, setAllStudents] = useState([]);
   const [espOnline, setEspOnline] = useState(false);
+  const [cameras, setCameras] = useState([]);
+  const [selectedCameraId, setSelectedCameraId] = useState(() => getSavedCameraId());
+  const [facingMode, setFacingMode] = useState('user');
 
   const scanInterval = useRef(null);
   const countdownInterval = useRef(null);
+  const unregisteredInterval = useRef(null);
+  const [unregisteredCountdown, setUnregisteredCountdown] = useState(5);
   const isProcessingRef = useRef(false);
   const settingsRef = useRef(settings);
 
@@ -142,6 +149,7 @@ export default function TvKioskPage() {
           } else if (data.type === 'card_tapped') {
             setEspOnline(true);
             if (data.found && data.student) {
+              setUnregisteredAlert(null);
               const cur = settingsRef.current;
               if (cur.soundEnabled !== false) playSound('tap');
               speakAI(`Halo ${data.student.name}, silakan lihat ke kamera`, {
@@ -159,13 +167,15 @@ export default function TvKioskPage() {
             } else {
               const cur = settingsRef.current;
               if (cur.soundEnabled !== false) playSound('error');
-              speakAI('Maaf, kartu belum terdaftar', {
+              speakAI('Perhatian, kartu ini belum terdaftar di sistem', {
                 enabled: cur.aiVoiceEnabled !== false,
                 voiceName: cur.aiVoiceName,
                 rate: cur.aiVoiceRate,
                 pitch: cur.aiVoicePitch,
               });
-              toast.error(`[ESP32/8266] Kartu RFID ${data.uid} belum terdaftar!`, {
+              const scannedUid = (data.uid || data.rfid || 'KARTU').trim();
+              setUnregisteredAlert({ uid: scannedUid });
+              toast.error(`[ESP32/RFID] Kartu RFID ${scannedUid} belum terdaftar!`, {
                 style: { fontSize: '1.1rem', padding: '14px 20px' }
               });
             }
@@ -220,6 +230,45 @@ export default function TvKioskPage() {
     }
   }, [step]);
 
+  // Hitung mundur live kembali ke mode tap saat kartu tidak terdaftar
+  useEffect(() => {
+    if (!unregisteredAlert) {
+      if (unregisteredInterval.current) {
+        clearInterval(unregisteredInterval.current);
+        unregisteredInterval.current = null;
+      }
+      return;
+    }
+
+    setUnregisteredCountdown(5);
+    let count = 5;
+
+    if (unregisteredInterval.current) {
+      clearInterval(unregisteredInterval.current);
+    }
+
+    unregisteredInterval.current = setInterval(() => {
+      count -= 1;
+      if (count <= 0) {
+        clearInterval(unregisteredInterval.current);
+        unregisteredInterval.current = null;
+        setUnregisteredAlert(null);
+        setStep(1);
+        setCardCode('');
+        setTimeout(() => rfidInputRef.current?.focus(), 150);
+      } else {
+        setUnregisteredCountdown(count);
+      }
+    }, 1000);
+
+    return () => {
+      if (unregisteredInterval.current) {
+        clearInterval(unregisteredInterval.current);
+        unregisteredInterval.current = null;
+      }
+    };
+  }, [unregisteredAlert]);
+
   // Fullscreen toggle handler
   function toggleFullscreen() {
     if (!document.fullscreenElement) {
@@ -241,12 +290,21 @@ export default function TvKioskPage() {
     setMismatchError(null);
     try {
       const student = await getStudentByRfid(code);
+      setUnregisteredAlert(null);
       if (settings.soundEnabled !== false) playSound('tap');
       setCardStudent(student);
       setStep(2); // Pindah ke Langkah 2: Verifikasi Wajah!
       startFaceVerification(student);
     } catch (err) {
       if (settings.soundEnabled !== false) playSound('error');
+      const cur = settingsRef.current;
+      speakAI('Perhatian, kartu ini belum terdaftar di sistem', {
+        enabled: cur.aiVoiceEnabled !== false,
+        voiceName: cur.aiVoiceName,
+        rate: cur.aiVoiceRate,
+        pitch: cur.aiVoicePitch,
+      });
+      setUnregisteredAlert({ uid: code });
       toast.error(err.message || 'Kartu RFID tidak ditemukan!', {
         style: { fontSize: '1.2rem', padding: '16px 24px', maxWidth: '500px' }
       });
@@ -427,6 +485,10 @@ export default function TvKioskPage() {
       clearInterval(countdownInterval.current);
       countdownInterval.current = null;
     }
+    if (unregisteredInterval.current) {
+      clearInterval(unregisteredInterval.current);
+      unregisteredInterval.current = null;
+    }
     isProcessingRef.current = false;
     stopScan();
     setStep(1);
@@ -434,6 +496,7 @@ export default function TvKioskPage() {
     setCardStudent(null);
     setRecentResult(null);
     setMismatchError(null);
+    setUnregisteredAlert(null);
     setCountdown(null);
   }
 
@@ -453,8 +516,9 @@ export default function TvKioskPage() {
   const timeString = currentTime.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).replace(/\./g, ':');
   const dateString = currentTime.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
-  // Coba atur kamera ke zoom 0.5x (wide) jika hardware kamera mendukung
+  // Coba atur kamera ke zoom 0.5x (wide) jika hardware kamera mendukung & muat daftar kamera
   function handleCameraReady(stream) {
+    listVideoCameras().then(setCameras).catch(() => {});
     try {
       const track = stream?.getVideoTracks?.()[0];
       if (!track || typeof track.getCapabilities !== 'function') return;
@@ -466,23 +530,35 @@ export default function TvKioskPage() {
     } catch {}
   }
 
+  function handleSwitchCamera() {
+    if (cameras.length > 1) {
+      const curIdx = cameras.findIndex(c => c.deviceId === selectedCameraId);
+      const nextCam = cameras[(curIdx + 1) % cameras.length];
+      setSelectedCameraId(nextCam.deviceId);
+      saveCameraId(nextCam.deviceId);
+      toast.success(`Kamera: ${nextCam.label}`);
+    } else {
+      const nextFacing = facingMode === 'user' ? 'environment' : 'user';
+      setSelectedCameraId('');
+      saveCameraId('');
+      setFacingMode(nextFacing);
+      toast.success(nextFacing === 'user' ? 'Kamera Depan' : 'Kamera Belakang');
+    }
+  }
+
   return (
     <div className="tv-kiosk-root">
       {/* ── STEP 2: KAMERA FULL LAYAR (0.5x WIDE ANGLE) ── */}
       {step === 2 && cardStudent && (
         <div className="tv-fullscreen-camera-stage">
           <Webcam
+            key={selectedCameraId || facingMode}
             ref={webcamRef}
             screenshotFormat="image/jpeg"
             screenshotQuality={0.85}
-            mirrored
+            mirrored={!selectedCameraId && facingMode === 'user'}
             onUserMedia={handleCameraReady}
-            videoConstraints={{
-              facingMode: 'user',
-              width: { ideal: 1280 },
-              height: { ideal: 720 },
-              aspectRatio: { ideal: 16 / 9 }
-            }}
+            videoConstraints={buildVideoConstraints(selectedCameraId, 1280, 720, facingMode)}
             className="tv-webcam-fullscreen"
           />
           <canvas ref={canvasRef} className="tv-canvas-fullscreen" />
@@ -515,9 +591,30 @@ export default function TvKioskPage() {
             </div>
           </div>
 
-          {/* Overlay Kanan Atas: Mode 0.5x Wide & Tombol Batal */}
+          {/* Overlay Kanan Atas: Mode 0.5x Wide, Ganti Kamera & Tombol Batal */}
           <div className="tv-cam-overlay-controls">
             <span className="tv-wide-badge">0.5x WIDE</span>
+            <button
+              type="button"
+              onClick={handleSwitchCamera}
+              title="Ganti perangkat kamera"
+              style={{
+                background: 'rgba(59, 130, 246, 0.25)',
+                border: '1px solid rgba(96, 165, 250, 0.45)',
+                color: '#bfdbfe',
+                padding: '8px 14px',
+                borderRadius: 12,
+                fontSize: '0.85rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                backdropFilter: 'blur(12px)',
+              }}
+            >
+              <SwitchCamera size={16} /> Ganti Kamera
+            </button>
             <button className="tv-cam-cancel-btn" onClick={resetKiosk}>
               Batalkan
             </button>
@@ -573,6 +670,15 @@ export default function TvKioskPage() {
               <span className="tv-stat-num">{todayRecords.length}</span>
               <span className="tv-stat-label">Hadir</span>
             </div>
+
+            <button 
+              className="tv-icon-button"
+              onClick={() => navigate('/portal')}
+              title="Kembali ke Beranda Kiosk"
+              style={{ background: 'rgba(59, 130, 246, 0.2)', borderColor: 'rgba(59, 130, 246, 0.4)' }}
+            >
+              <Home size={18} color="#60a5fa" />
+            </button>
 
             <button 
               className="tv-icon-button"
@@ -766,6 +872,52 @@ export default function TvKioskPage() {
         </aside>
 
       </div>
+      )}
+
+      {/* MODAL ALERT: KARTU TIDAK TERDAFTAR */}
+      {unregisteredAlert && (
+        <div className="tv-unregistered-modal-overlay" onClick={() => setUnregisteredAlert(null)}>
+          <div className="tv-unregistered-modal-card" onClick={e => e.stopPropagation()}>
+            <div className="tv-unregistered-icon-burst">
+              <AlertTriangle size={64} color="#ef4444" />
+            </div>
+
+            <h2 className="tv-unregistered-title">KARTU TIDAK TERDAFTAR</h2>
+            <p className="tv-unregistered-desc">
+              Kartu RFID ini belum terdaftar pada sistem database murid.
+            </p>
+
+            <div className="tv-unregistered-uid-badge">
+              <CreditCard size={24} />
+              <span>UID: <strong>{unregisteredAlert.uid}</strong></span>
+            </div>
+
+            <p className="tv-unregistered-hint">
+              Silakan hubungi <strong>Guru Piket</strong> atau <strong>Tata Usaha</strong> untuk mendaftarkan kartu pelajar ini.
+            </p>
+
+            <div className="tv-countdown-message" style={{ margin: '10px 0 22px 0', color: '#fca5a5', fontSize: '1.15rem' }}>
+              Kembali ke mode tap kartu dalam <strong style={{ color: '#ffffff', fontSize: '1.35rem' }}>{unregisteredCountdown}</strong> detik...
+            </div>
+
+            <button 
+              className="tv-unregistered-close-btn"
+              onClick={() => {
+                if (unregisteredInterval.current) {
+                  clearInterval(unregisteredInterval.current);
+                  unregisteredInterval.current = null;
+                }
+                setUnregisteredAlert(null);
+                setStep(1);
+                setCardCode('');
+                setTimeout(() => rfidInputRef.current?.focus(), 100);
+              }}
+              autoFocus
+            >
+              <CreditCard size={20} /> Kembali ke Mode Tap Sekarang
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

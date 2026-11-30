@@ -27,6 +27,7 @@
  */
 
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <SPI.h>
 #include <MFRC522.h>
@@ -34,11 +35,11 @@
 // --------------------------------------------------------------------------------------
 // 1. KONFIGURASI WI-FI & ALAMAT SERVER
 // --------------------------------------------------------------------------------------
-const char* WIFI_SSID     = "Nazwafir";       // Ganti dengan SSID Wi-Fi sekolah / router
-const char* WIFI_PASSWORD = "musaddiq3f";   // Ganti dengan password Wi-Fi
+const char* WIFI_SSID     = "abun";       // Ganti dengan SSID Wi-Fi sekolah / router
+const char* WIFI_PASSWORD = "abunsungkar";   // Ganti dengan password Wi-Fi
 
 // IP Komputer Server (Pastikan laptop/PC server dan ESP32 di jaringan Wi-Fi yang sama)
-const char* SERVER_HOST   = "192.168.1.4"; 
+const char* SERVER_HOST   = "10.70.121.148"; 
 const int   SERVER_PORT   = 3001;
 
 // Endpoint API server untuk menerima tap RFID
@@ -82,6 +83,14 @@ void beepSuccess() {
 
 void beepError() {
   beep(400, 250);
+}
+
+void beepCardNotFound() {
+  #ifdef BUZZER_PIN
+  beep(550, 150);
+  delay(70);
+  beep(400, 300);
+  #endif
 }
 
 void blinkLed(int times = 1, int delayMs = 100) {
@@ -239,13 +248,22 @@ void kirimTapKeServer(String rfid) {
     return;
   }
 
-  WiFiClient client;
   HTTPClient http;
+  bool beginOk = false;
+  WiFiClient client;
+  WiFiClientSecure secureClient;
 
   Serial.print("[HTTP] Mengirim UID ke: ");
   Serial.println(API_URL);
 
-  if (http.begin(client, API_URL)) {
+  if (API_URL.startsWith("https://")) {
+    secureClient.setInsecure(); // Bypass CA verification agar koneksi HTTPS cloud (Railway/Render/Domain) selalu lancar
+    beginOk = http.begin(secureClient, API_URL);
+  } else {
+    beginOk = http.begin(client, API_URL);
+  }
+
+  if (beginOk) {
     http.addHeader("Content-Type", "application/json");
 
     // Body JSON yang dikirim ke backend
@@ -261,11 +279,17 @@ void kirimTapKeServer(String rfid) {
       Serial.println(response);
 
       if (httpCode == HTTP_CODE_OK || httpCode == 201) {
-        Serial.println("✅ BERHASIL: Kartu terdaftar, layar TV beralih ke verifikasi wajah!");
-        beepSuccess();
-        blinkLed(3, 80);
+        if (response.indexOf("\"found\":true") != -1) {
+          Serial.println("✅ BERHASIL: Kartu terdaftar, layar TV beralih ke verifikasi wajah!");
+          beepSuccess();
+          blinkLed(3, 80);
+        } else {
+          Serial.println("⚠️ PERINGATAN: Kartu UID " + rfid + " BELUM TERDAFTAR di database murid!");
+          beepCardNotFound();
+          blinkLed(2, 250);
+        }
       } else {
-        Serial.println("⚠️ Kartu tidak terdaftar di database server!");
+        Serial.println("❌ Server mengembalikan HTTP Error: " + String(httpCode));
         beepError();
       }
     } else {
@@ -287,10 +311,19 @@ void kirimTapKeServer(String rfid) {
 void sendHeartbeat() {
   if (WiFi.status() != WL_CONNECTED) return;
 
-  WiFiClient client;
   HTTPClient http;
+  bool beginOk = false;
+  WiFiClient client;
+  WiFiClientSecure secureClient;
 
-  if (http.begin(client, PING_URL)) {
+  if (PING_URL.startsWith("https://")) {
+    secureClient.setInsecure();
+    beginOk = http.begin(secureClient, PING_URL);
+  } else {
+    beginOk = http.begin(client, PING_URL);
+  }
+
+  if (beginOk) {
     http.addHeader("Content-Type", "application/json");
     String payload = "{\"device\":\"ESP32_DEVKIT_V1\",\"status\":\"online\"}";
     int code = http.POST(payload);

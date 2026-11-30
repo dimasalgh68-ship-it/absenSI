@@ -5,10 +5,11 @@ import toast from 'react-hot-toast';
 import { 
   Camera, CheckCircle, XCircle, Loader, UserCheck, 
   CreditCard, Radio, ShieldCheck, AlertTriangle, ArrowRight,
-  RefreshCw, Volume2, UserX, Sparkles
+  RefreshCw, Volume2, UserX, Sparkles, SwitchCamera
 } from 'lucide-react';
 import { getDescriptors, recordAttendance, getSettings, getStudentByRfid, getStudents } from '../api';
 import { speakAI } from '../utils/aiVoice';
+import { getSavedCameraId, saveCameraId, listVideoCameras, buildVideoConstraints } from '../utils/camera';
 
 const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model';
 
@@ -84,6 +85,9 @@ export default function AbsenPage() {
   const [cardStudent, setCardStudent] = useState(null);
   const [lookingUpCard, setLookingUpCard] = useState(false);
   const [mismatchError, setMismatchError] = useState(null);
+  const [unregisteredCard, setUnregisteredCard] = useState(null);
+  const [unregisteredCountdown, setUnregisteredCountdown] = useState(6);
+  const unregisteredInterval = useRef(null);
   const [espOnline, setEspOnline] = useState(false);
 
   // Face-api & model state
@@ -96,6 +100,9 @@ export default function AbsenPage() {
   const [scanning, setScanning] = useState(false);
   const [settings, setSettings] = useState({ faceThreshold: 0.5, soundEnabled: true });
   const [countdown, setCountdown] = useState(null);
+  const [cameras, setCameras] = useState([]);
+  const [selectedCameraId, setSelectedCameraId] = useState(() => getSavedCameraId());
+  const [facingMode, setFacingMode] = useState('user');
 
   const scanInterval = useRef(null);
   const countdownInterval = useRef(null);
@@ -150,6 +157,41 @@ export default function AbsenPage() {
     }
   }, [mode, rfidStep]);
 
+  // Hitung mundur live kembali ke mode tap saat kartu tidak terdaftar
+  useEffect(() => {
+    if (!unregisteredCard) {
+      if (unregisteredInterval.current) {
+        clearInterval(unregisteredInterval.current);
+        unregisteredInterval.current = null;
+      }
+      return;
+    }
+
+    setUnregisteredCountdown(6);
+    let count = 6;
+    if (unregisteredInterval.current) clearInterval(unregisteredInterval.current);
+
+    unregisteredInterval.current = setInterval(() => {
+      count -= 1;
+      if (count <= 0) {
+        clearInterval(unregisteredInterval.current);
+        unregisteredInterval.current = null;
+        setUnregisteredCard(null);
+        setCardCode('');
+        setTimeout(() => rfidInputRef.current?.focus(), 100);
+      } else {
+        setUnregisteredCountdown(count);
+      }
+    }, 1000);
+
+    return () => {
+      if (unregisteredInterval.current) {
+        clearInterval(unregisteredInterval.current);
+        unregisteredInterval.current = null;
+      }
+    };
+  }, [unregisteredCard]);
+
   // Real-time SSE listener dari ESP8266 IoT RFID Reader
   useEffect(() => {
     let evtSource = null;
@@ -164,14 +206,17 @@ export default function AbsenPage() {
           } else if (data.type === 'card_tapped') {
             setEspOnline(true);
             if (data.found && data.student) {
+              setUnregisteredCard(null);
               if (settings.soundEnabled !== false) playSound('tap');
               setCardStudent(data.student);
               setRfidStep(2);
-              toast.success(`[ESP8266] Kartu terbaca: ${data.student.name}`);
+              toast.success(`[ESP32/RFID] Kartu terbaca: ${data.student.name}`);
               startRfidFaceVerification(data.student);
             } else {
               if (settings.soundEnabled !== false) playSound('error');
-              toast.error(`[ESP8266] Kartu ${data.rfid || ''} belum terdaftar!`);
+              const uid = (data.rfid || data.uid || '').trim();
+              setUnregisteredCard({ uid });
+              toast.error(`[ESP32/RFID] Kartu ${uid} belum terdaftar!`);
             }
           }
         } catch (e) {}
@@ -219,6 +264,7 @@ export default function AbsenPage() {
     setMismatchError(null);
     try {
       const student = await getStudentByRfid(code);
+      setUnregisteredCard(null);
       if (settings.soundEnabled !== false) playSound('tap');
       setCardStudent(student);
       setRfidStep(2); // Lanjut ke Step 2: Verifikasi Wajah!
@@ -227,6 +273,7 @@ export default function AbsenPage() {
       startRfidFaceVerification(student);
     } catch (err) {
       if (settings.soundEnabled !== false) playSound('error');
+      setUnregisteredCard({ uid: code });
       toast.error(err.message || 'Kartu RFID tidak terdaftar!');
       setCardCode('');
     }
@@ -410,6 +457,10 @@ export default function AbsenPage() {
       clearInterval(countdownInterval.current);
       countdownInterval.current = null;
     }
+    if (unregisteredInterval.current) {
+      clearInterval(unregisteredInterval.current);
+      unregisteredInterval.current = null;
+    }
     isProcessingRef.current = false;
     stopScan();
     setRfidStep(1);
@@ -417,6 +468,7 @@ export default function AbsenPage() {
     setCardStudent(null);
     setResult(null);
     setMismatchError(null);
+    setUnregisteredCard(null);
     setCountdown(null);
   }
 
@@ -605,6 +657,39 @@ export default function AbsenPage() {
           {/* ── STEP 1: TAP KARTU RFID ── */}
           {rfidStep === 1 && (
             <div className="rfid-tap-section">
+              {unregisteredCard && (
+                <div className="rfid-unregistered-banner">
+                  <div className="unregistered-banner-icon">
+                    <AlertTriangle size={32} color="#ef4444" />
+                  </div>
+                  <div className="unregistered-banner-info">
+                    <h4>Kartu RFID Belum Terdaftar</h4>
+                    <p>
+                      UID Kartu: <strong className="rfid-code-badge">{unregisteredCard.uid}</strong> belum terdaftar pada data murid mana pun.
+                      <span style={{ marginLeft: 10, color: '#dc2626', fontWeight: 700 }}>
+                        (Kembali ke mode tap dalam {unregisteredCountdown} detik)
+                      </span>
+                    </p>
+                  </div>
+                  <div className="unregistered-banner-actions">
+                    <a 
+                      href={`/daftar?rfid=${encodeURIComponent(unregisteredCard.uid)}`} 
+                      className="btn-register-action"
+                    >
+                      ➕ Daftarkan Murid
+                    </a>
+                    <button 
+                      type="button" 
+                      className="btn-close-action"
+                      onClick={() => setUnregisteredCard(null)}
+                      title="Tutup Alert"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="rfid-reader-box">
                 <div className="nfc-pulse-ring">
                   <div className="nfc-icon-wrap">
@@ -698,13 +783,55 @@ export default function AbsenPage() {
                   </div>
                 )}
 
+                <div style={{display:'flex', gap:8, marginBottom:10, width:'100%', alignItems:'center'}}>
+                  <select
+                    className="form-input"
+                    style={{fontSize:'0.82rem', padding:'6px 10px'}}
+                    value={selectedCameraId}
+                    onChange={e => {
+                      setSelectedCameraId(e.target.value);
+                      saveCameraId(e.target.value);
+                    }}
+                  >
+                    <option value="">Kamera Default ({facingMode === 'user' ? 'Depan' : 'Belakang'})</option>
+                    {cameras.map(c => (
+                      <option key={c.deviceId} value={c.deviceId}>{c.label}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    style={{padding:'6px 12px', whiteSpace:'nowrap', fontSize:'0.82rem'}}
+                    onClick={() => {
+                      if (cameras.length > 1) {
+                        const idx = cameras.findIndex(c => c.deviceId === selectedCameraId);
+                        const next = cameras[(idx + 1) % cameras.length];
+                        setSelectedCameraId(next.deviceId);
+                        saveCameraId(next.deviceId);
+                        toast.success(`Kamera: ${next.label}`);
+                      } else {
+                        const next = facingMode === 'user' ? 'environment' : 'user';
+                        setSelectedCameraId('');
+                        saveCameraId('');
+                        setFacingMode(next);
+                        toast.success(next === 'user' ? 'Kamera Depan' : 'Kamera Belakang');
+                      }
+                    }}
+                    title="Ganti perangkat kamera"
+                  >
+                    <SwitchCamera size={15} /> Ganti
+                  </button>
+                </div>
+
                 <div className="webcam-wrap">
                   <Webcam
+                    key={selectedCameraId || facingMode}
                     ref={webcamRef}
                     screenshotFormat="image/jpeg"
                     screenshotQuality={0.8}
-                    mirrored
-                    videoConstraints={{ facingMode: 'user', width: 640, height: 480 }}
+                    mirrored={!selectedCameraId && facingMode === 'user'}
+                    onUserMedia={() => listVideoCameras().then(setCameras).catch(() => {})}
+                    videoConstraints={buildVideoConstraints(selectedCameraId, 640, 480, facingMode)}
                     className="webcam"
                   />
                   <canvas ref={canvasRef} className="face-canvas" />
@@ -845,13 +972,55 @@ export default function AbsenPage() {
               </div>
             )}
 
+            <div style={{display:'flex', gap:8, width:'100%', alignItems:'center'}}>
+              <select
+                className="form-input"
+                style={{fontSize:'0.82rem', padding:'6px 10px'}}
+                value={selectedCameraId}
+                onChange={e => {
+                  setSelectedCameraId(e.target.value);
+                  saveCameraId(e.target.value);
+                }}
+              >
+                <option value="">Kamera Default ({facingMode === 'user' ? 'Depan' : 'Belakang'})</option>
+                {cameras.map(c => (
+                  <option key={c.deviceId} value={c.deviceId}>{c.label}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{padding:'6px 12px', whiteSpace:'nowrap', fontSize:'0.82rem'}}
+                onClick={() => {
+                  if (cameras.length > 1) {
+                    const idx = cameras.findIndex(c => c.deviceId === selectedCameraId);
+                    const next = cameras[(idx + 1) % cameras.length];
+                    setSelectedCameraId(next.deviceId);
+                    saveCameraId(next.deviceId);
+                    toast.success(`Kamera: ${next.label}`);
+                  } else {
+                    const next = facingMode === 'user' ? 'environment' : 'user';
+                    setSelectedCameraId('');
+                    saveCameraId('');
+                    setFacingMode(next);
+                    toast.success(next === 'user' ? 'Kamera Depan' : 'Kamera Belakang');
+                  }
+                }}
+                title="Ganti perangkat kamera"
+              >
+                <SwitchCamera size={15} /> Ganti
+              </button>
+            </div>
+
             <div className="webcam-wrap">
               <Webcam
+                key={selectedCameraId || facingMode}
                 ref={webcamRef}
                 screenshotFormat="image/jpeg"
                 screenshotQuality={0.6}
-                mirrored
-                videoConstraints={{ facingMode: 'user', width: 640, height: 480 }}
+                mirrored={!selectedCameraId && facingMode === 'user'}
+                onUserMedia={() => listVideoCameras().then(setCameras).catch(() => {})}
+                videoConstraints={buildVideoConstraints(selectedCameraId, 640, 480, facingMode)}
                 className="webcam"
               />
               <canvas ref={canvasRef} className="face-canvas" />
