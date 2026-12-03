@@ -4304,11 +4304,10 @@ html, body {
     padding: 10px 14px !important;
   }
 
-  .mobile-brand-title {
-    max-width: 170px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  /* Mode HP: sembunyikan nama SMK + logo di header/sidebar agar semua muat di layar */
+  .mobile-brand-title,
+  .main-sidebar .brand-image {
+    display: none !important;
   }
 
   /* Mencegah auto-zoom di iOS Safari saat tap input */
