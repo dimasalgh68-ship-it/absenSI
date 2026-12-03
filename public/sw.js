@@ -1,5 +1,5 @@
-const STATIC_CACHE = 'absensi-static-v2';
-const CDN_CACHE = 'absensi-cdn-v2';
+const STATIC_CACHE = 'absensi-static-v3';
+const CDN_CACHE = 'absensi-cdn-v3';
 const VALID_CACHES = [STATIC_CACHE, CDN_CACHE];
 
 const APP_SHELL = [
