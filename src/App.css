@@ -2608,6 +2608,12 @@ input:checked + .slider:before {
   .tv-floating-topbar {
     padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 0;
     gap: 10px;
+    justify-content: flex-end;
+  }
+
+  /* Mode HP: sembunyikan header nama SMK + logo agar semua muat di layar */
+  .tv-floating-topbar .tv-float-brand {
+    display: none;
   }
 
   .tv-float-brand {
