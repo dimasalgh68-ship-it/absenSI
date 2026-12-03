@@ -3,6 +3,7 @@
 // 2 sheet: "Kehadiran Harian" + "Rekapitulasi Per Murid"
 
 import ExcelJS from 'exceljs';
+import { getCategory, getDisplayStatus } from './rekap';
 
 const PURPLE = '4F46E5';
 const GREEN  = '16A34A';
@@ -97,20 +98,33 @@ function buildSheetHarian(wb, records, date, kelas, settings) {
     const confColor = conf >= 80 ? GREEN : conf >= 60 ? YELLOW : RED;
     const isRfid = r.method === 'rfid_face' || r.rfid;
     const jamTerlambat = settings?.jamTerlambat || '07:30';
-    const timeNorm = (r.time || '').replace('.', ':');
-    const isLate = r.status === 'Terlambat' || (timeNorm > jamTerlambat);
+    const cat = getCategory(r);
+    const displayStatus = getDisplayStatus(r, jamTerlambat);
+    const metode = r.synthetic
+      ? '— Tidak Absen'
+      : r.method === 'manual'
+        ? '✍️ Manual Admin'
+        : isRfid ? '💳 RFID + Wajah' : '📸 Hanya Wajah';
+    const status = cat === 'sakit' ? '🩺 Sakit'
+      : cat === 'izin' ? '📝 Izin'
+      : cat === 'alpha' ? '❌ Alpha'
+      : displayStatus === 'Terlambat' ? '⚠️ Terlambat' : '✅ Tepat Waktu';
+    const statusColor = cat === 'alpha' ? RED
+      : cat === 'sakit' ? '0284C7'
+      : cat === 'izin' ? '7C3AED'
+      : displayStatus === 'Terlambat' ? YELLOW : GREEN;
 
     const row = ws.addRow({
       no:     idx + 1,
       name:   r.studentName || '—',
       nis:    r.studentId   || '—',
       kelas:  r.kelas       || '—',
-      metode: isRfid ? '💳 RFID + Wajah' : '📸 Hanya Wajah',
+      metode,
       rfid:   r.rfid        || '—',
       date:   r.date,
-      time:   r.time,
+      time:   r.time || '—',
       conf:   confLabel,
-      status: isLate ? '⚠️ Terlambat' : '✅ Tepat Waktu',
+      status,
     });
     row.height = 22;
     const isEven = idx % 2 === 1;
@@ -122,18 +136,15 @@ function buildSheetHarian(wb, records, date, kelas, settings) {
       if (isEven) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
     });
 
-    // Warna confidence
-    const confCell = row.getCell(7);
-    confCell.font = { ...normalFont(confColor), bold: true };
-
-    // Status hijau
-    const statusCell = row.getCell(8);
-    statusCell.font = { ...normalFont(GREEN), bold: true };
+    // Warna confidence (kolom 9) & status (kolom 10)
+    row.getCell(9).font = { ...normalFont(confColor), bold: true };
+    row.getCell(10).font = { ...normalFont(statusColor), bold: true };
   });
 
   // ── Baris ringkasan bawah ──
   ws.addRow([]);
-  const sumRow = ws.addRow(['', `Total hadir: ${records.length} murid`, '', '', '', '', '', '']);
+  const totalHadir = records.filter(r => getCategory(r) === 'hadir').length;
+  const sumRow = ws.addRow(['', `Total hadir: ${totalHadir} dari ${records.length} murid`, '', '', '', '', '', '']);
   sumRow.height = 20;
   sumRow.getCell(2).font = { name: 'Calibri', bold: true, size: 10, color: { argb: `FF${GREEN}` } };
 

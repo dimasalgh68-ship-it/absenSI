@@ -45,7 +45,9 @@ const defaultSettings = {
   aiVoiceName: '',
   aiVoiceRate: 1.0,
   aiVoicePitch: 1.0,
-  autoCapture: true
+  autoCapture: true,
+  waNotifyEnabled: false,
+  fonnteToken: '',
 };
 
 function readDB() {
@@ -153,7 +155,7 @@ app.get('/api/students', (req, res) => {
 });
 
 app.post('/api/students', (req, res) => {
-  const { name, studentId, kelas, descriptor, rfid, photo } = req.body;
+  const { name, studentId, kelas, descriptor, rfid, photo, parentWa } = req.body;
   if (!name || !studentId || !descriptor)
     return res.status(400).json({ error: 'name, studentId, descriptor wajib diisi' });
   const db = readDB();
@@ -168,20 +170,72 @@ app.post('/api/students', (req, res) => {
     studentId: studentId.trim(),
     kelas: kelas || '-',
     rfid: (rfid || '').trim() || null,
+    parentWa: (parentWa || '').trim() || null,
     descriptor,
     registeredAt: new Date().toISOString(),
     photo: photo || null,
   };
   db.students.push(student);
   writeDB(db);
-  res.json({ ok: true, student: { id: student.id, name, studentId, kelas, rfid: student.rfid } });
+  res.json({ ok: true, student: { id: student.id, name, studentId, kelas, rfid: student.rfid, parentWa: student.parentWa } });
+});
+
+// Import massal dari file Excel (tanpa foto/descriptor wajah)
+app.post('/api/students/import', (req, res) => {
+  const rows = Array.isArray(req.body?.students) ? req.body.students : [];
+  if (!rows.length) return res.status(400).json({ error: 'Tidak ada data untuk diimpor' });
+
+  const db = readDB();
+  const knownIds = new Set(db.students.map(s => s.studentId.trim().toLowerCase()));
+  const knownRfid = new Set(db.students.filter(s => s.rfid).map(s => s.rfid.trim().toLowerCase()));
+  const added = [];
+  const skipped = [];
+
+  rows.forEach((r, i) => {
+    const name = String(r.name ?? '').trim();
+    const studentId = String(r.studentId ?? '').trim();
+    const rfid = String(r.rfid ?? '').trim() || null;
+    const line = i + 2; // baris 1 = header
+
+    if (!name || !studentId) {
+      skipped.push({ line, studentId, reason: 'Nama atau NIS kosong' });
+      return;
+    }
+    if (knownIds.has(studentId.toLowerCase())) {
+      skipped.push({ line, studentId, reason: 'NIS sudah terdaftar' });
+      return;
+    }
+    if (rfid && knownRfid.has(rfid.toLowerCase())) {
+      skipped.push({ line, studentId, reason: 'Kartu RFID sudah dipakai murid lain' });
+      return;
+    }
+
+    const student = {
+      id: `${Date.now()}-${i}`,
+      name,
+      studentId,
+      kelas: String(r.kelas ?? '').trim() || '-',
+      rfid,
+      parentWa: String(r.parentWa ?? '').trim() || null,
+      descriptor: null,
+      registeredAt: new Date().toISOString(),
+      photo: null,
+    };
+    db.students.push(student);
+    knownIds.add(studentId.toLowerCase());
+    if (rfid) knownRfid.add(rfid.toLowerCase());
+    added.push(studentId);
+  });
+
+  if (added.length) writeDB(db);
+  res.json({ ok: true, added: added.length, skipped });
 });
 
 app.put('/api/students/:id', (req, res) => {
   const db = readDB();
   const idx = db.students.findIndex(s => s.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: 'Murid tidak ditemukan' });
-  const { name, studentId, kelas, rfid, photo, descriptor } = req.body;
+  const { name, studentId, kelas, rfid, photo, descriptor, parentWa } = req.body;
   if (rfid) {
     const dup = db.students.find(s => s.id !== req.params.id && s.rfid && s.rfid.trim().toLowerCase() === rfid.trim().toLowerCase());
     if (dup) return res.status(409).json({ error: 'Kartu RFID ini sudah digunakan murid lain' });
@@ -192,6 +246,7 @@ app.put('/api/students/:id', (req, res) => {
     studentId: studentId?.trim() || db.students[idx].studentId,
     kelas: kelas ?? db.students[idx].kelas,
     rfid: rfid !== undefined ? (rfid.trim() || null) : db.students[idx].rfid,
+    parentWa: parentWa !== undefined ? (parentWa.trim() || null) : db.students[idx].parentWa,
     photo: photo ?? db.students[idx].photo,
     descriptor: descriptor ?? db.students[idx].descriptor,
   };
@@ -228,27 +283,101 @@ app.delete('/api/students/:id', (req, res) => {
 
 app.get('/api/students/descriptors', (req, res) => {
   const db = readDB();
-  res.json(db.students.map(s => ({
+  // Murid hasil import Excel belum punya descriptor wajah — jangan kirim,
+  // karena face matcher butuh array 128 dimensi yang valid.
+  res.json(db.students.filter(s => Array.isArray(s.descriptor)).map(s => ({
     id: s.id, name: s.name, studentId: s.studentId,
     kelas: s.kelas, rfid: s.rfid || '', descriptor: s.descriptor,
   })));
 });
 
+// ── Helper Kirim Notifikasi WhatsApp via Fonnte ─────────────────
+async function sendFonnteWa(targetPhone, message, token) {
+  if (!token || !targetPhone) return { ok: false, reason: 'missing_token_or_phone' };
+  let phone = String(targetPhone).replace(/[\s\-+()]/g, '');
+  if (phone.startsWith('0')) phone = '62' + phone.slice(1);
+  if (!phone) return { ok: false, reason: 'invalid_phone' };
+
+  try {
+    const body = new URLSearchParams({
+      target: phone,
+      message,
+      countryCode: '62',
+    });
+    const resp = await fetch('https://api.fonnte.com/send', {
+      method: 'POST',
+      headers: { Authorization: token },
+      body,
+    });
+    const data = await resp.json().catch(() => ({}));
+    console.log('[Fonnte WA]', phone, resp.status, data);
+    return { ok: resp.ok && data.status !== false, data };
+  } catch (err) {
+    console.error('[Fonnte WA Error]', err.message);
+    return { ok: false, error: err.message };
+  }
+}
+
+function notifyParentIfNeeded(db, record) {
+  const sett = db.settings || {};
+  if (!sett.waNotifyEnabled || !sett.fonnteToken) return;
+  const st = (record.status || '').toLowerCase();
+  if (st !== 'terlambat' && st !== 'alpa' && st !== 'alpha') return;
+
+  const student = db.students.find(s => s.id === record.studentId);
+  if (!student || !student.parentWa) return;
+
+  const schoolName = sett.schoolName || 'Sekolah';
+  const isAlpha = st === 'alpa' || st === 'alpha';
+  const msg = isAlpha
+    ? `*[${schoolName}] Pemberitahuan Absensi*\n\nAssalamu'alaikum / Selamat pagi Bapak/Ibu Wali Murid dari *${record.studentName}* (Kelas ${record.kelas || '-'}).\n\nKami informasikan bahwa putra/putri Anda tercatat *ALPHA* pada tanggal *${record.date}* pukul *${record.time || '-'} WIB*.\n\nMohon konfirmasinya. Terima kasih.`
+    : `*[${schoolName}] Pemberitahuan Keterlambatan*\n\nAssalamu'alaikum / Selamat pagi Bapak/Ibu Wali Murid dari *${record.studentName}* (Kelas ${record.kelas || '-'}).\n\nKami informasikan bahwa putra/putri Anda tercatat *TERLAMBAT* masuk sekolah pada tanggal *${record.date}* pukul *${record.time || '-'} WIB*.\n\nTerima kasih atas perhatiannya.`;
+
+  sendFonnteWa(student.parentWa, msg, sett.fonnteToken);
+}
+
+app.post('/api/wa/test', async (req, res) => {
+  const { phone, token } = req.body;
+  const db = readDB();
+  const activeToken = token || db.settings?.fonnteToken;
+  if (!activeToken) return res.status(400).json({ error: 'Token Fonnte belum diisi' });
+  if (!phone) return res.status(400).json({ error: 'Nomor WA tujuan wajib diisi' });
+  const schoolName = db.settings?.schoolName || 'AbsenSI';
+  const result = await sendFonnteWa(
+    phone,
+    `*[${schoolName}] Tes Notifikasi WhatsApp*\n\nKoneksi API Fonnte berhasil terhubung! Notifikasi otomatis Alpha & Terlambat untuk orang tua siap digunakan.`,
+    activeToken
+  );
+  if (!result.ok) {
+    return res.status(400).json({ error: result.data?.reason || result.error || 'Gagal mengirim WA via Fonnte' });
+  }
+  res.json({ ok: true, message: 'Pesan tes berhasil dikirim ke WhatsApp!' });
+});
+
 // ── Attendance ───────────────────────────────────────────────
 app.post('/api/attendance', (req, res) => {
-  const { studentId, studentName, kelas, confidence, photo, method, rfid, status: reqStatus } = req.body;
+  const { studentId, studentName, kelas, confidence, photo, method, rfid, status: reqStatus, date: reqDate } = req.body;
   if (!studentId) return res.status(400).json({ error: 'studentId wajib' });
   const db = readDB();
-  const today = new Date().toISOString().slice(0, 10);
-  const already = db.attendance.find(a => a.studentId === studentId && a.date === today);
-  if (already) return res.status(409).json({ error: 'Sudah absen hari ini', record: already });
 
+  // Gunakan zona waktu WIB (Asia/Jakarta) agar akurat di VPS (UTC)
   const now = new Date();
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
-  const timeStr = `${hh}:${mm}`;
+  const today = reqDate || now.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }); // YYYY-MM-DD
+  const timeStr = now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false });
+
+  const already = db.attendance.find(a => a.studentId === studentId && a.date === today);
+  if (already) return res.status(409).json({ error: 'Sudah ada catatan kehadiran pada tanggal ini', record: already });
+
   const jamTerlambat = db.settings?.jamTerlambat || '07:30';
-  const status = reqStatus || (timeStr > jamTerlambat ? 'Terlambat' : 'Tepat Waktu');
+  const jamPulang = db.settings?.jamPulang || '14:00';
+
+  let computedStatus = 'Tepat Waktu';
+  if (jamPulang && timeStr > jamPulang) {
+    computedStatus = 'Alpa';
+  } else if (jamTerlambat && timeStr > jamTerlambat) {
+    computedStatus = 'Terlambat';
+  }
+  const status = reqStatus || computedStatus;
 
   const record = {
     id: Date.now().toString(),
@@ -264,7 +393,20 @@ app.post('/api/attendance', (req, res) => {
   };
   db.attendance.push(record);
   writeDB(db);
+  notifyParentIfNeeded(db, record);
   res.json({ ok: true, record });
+});
+
+app.put('/api/attendance/:id', (req, res) => {
+  const { status } = req.body;
+  if (!status) return res.status(400).json({ error: 'status wajib diisi' });
+  const db = readDB();
+  const idx = db.attendance.findIndex(a => a.id === req.params.id);
+  if (idx === -1) return res.status(404).json({ error: 'Catatan kehadiran tidak ditemukan' });
+  db.attendance[idx].status = status;
+  writeDB(db);
+  notifyParentIfNeeded(db, db.attendance[idx]);
+  res.json({ ok: true, record: db.attendance[idx] });
 });
 
 app.get('/api/attendance', (req, res) => {
@@ -278,12 +420,21 @@ app.get('/api/attendance', (req, res) => {
 
 app.get('/api/attendance/summary', (req, res) => {
   const db = readDB();
+  const jamPulang = db.settings?.jamPulang || '14:00';
   const summary = db.students.map(s => {
     const records = db.attendance.filter(a => a.studentId === s.id);
+    const hadirRecords = records.filter(a => {
+      const st = (a.status || '').toLowerCase();
+      if (st === 'sakit' || st === 'izin' || st === 'alpa' || st === 'alpha') return false;
+      const t = (a.time || '').replace('.', ':');
+      if (jamPulang && t > jamPulang && st !== 'tepat waktu' && st !== 'terlambat') return false;
+      return true;
+    });
     return {
       studentId: s.id, name: s.name, kelas: s.kelas,
-      totalHadir: records.length,
-      lastHadir: records.length ? records[records.length - 1].date : null,
+      totalHadir: hadirRecords.length,
+      totalRecords: records.length,
+      lastHadir: hadirRecords.length ? hadirRecords[hadirRecords.length - 1].date : null,
     };
   });
   res.json(summary);
@@ -305,7 +456,8 @@ app.put('/api/settings', (req, res) => {
 // ── Backup & Reset ────────────────────────────────────────────────
 app.get('/api/backup', (req, res) => {
   const db = readDB();
-  res.setHeader('Content-Disposition', `attachment; filename=backup-absensi-${new Date().toISOString().slice(0,10)}.json`);
+  const wibDate = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+  res.setHeader('Content-Disposition', `attachment; filename=backup-absensi-${wibDate}.json`);
   res.setHeader('Content-Type', 'application/json');
   res.send(JSON.stringify(db, null, 2));
 });
@@ -313,7 +465,7 @@ app.get('/api/backup', (req, res) => {
 app.post('/api/reset-attendance', (req, res) => {
   const { type } = req.body; // 'today' or 'all'
   const db = readDB();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
   if (type === 'today') {
     db.attendance = db.attendance.filter(a => a.date !== today);
   } else {
@@ -516,7 +668,17 @@ app.put('/api/auth/password', (req, res) => {
 // Serve frontend static build (dist) untuk single-service cloud 24/7
 const distPath = path.join(__dirname, 'dist');
 if (fs.existsSync(distPath)) {
-  app.use(express.static(distPath));
+  app.use(express.static(distPath, {
+    setHeaders(res, filePath) {
+      if (filePath.endsWith('sw.js')) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Service-Worker-Allowed', '/');
+      } else if (filePath.endsWith('manifest.webmanifest')) {
+        res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+        res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      }
+    },
+  }));
   app.use((req, res, next) => {
     if (req.method === 'GET' && !req.path.startsWith('/api')) {
       return res.sendFile(path.join(distPath, 'index.html'));

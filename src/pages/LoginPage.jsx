@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Lock, User, KeyRound, Eye, EyeOff, Tv, Loader, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { loginAdmin } from '../api';
+import { loginAdmin, getSettings } from '../api';
 
 export default function LoginPage({ onLoginSuccess }) {
   const navigate = useNavigate();
@@ -10,6 +10,13 @@ export default function LoginPage({ onLoginSuccess }) {
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [schoolLogo, setSchoolLogo] = useState('');
+
+  useEffect(() => {
+    getSettings().then(s => {
+      if (s && s.schoolLogo) setSchoolLogo(s.schoolLogo);
+    }).catch(() => {});
+  }, []);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -51,15 +58,20 @@ export default function LoginPage({ onLoginSuccess }) {
             width: 60,
             height: 60,
             borderRadius: 16,
-            background: 'rgba(99, 102, 241, 0.15)',
-            border: '1px solid rgba(99, 102, 241, 0.35)',
+            background: schoolLogo ? '#ffffff' : 'rgba(99, 102, 241, 0.15)',
+            border: schoolLogo ? '1px solid #e2e8f0' : '1px solid rgba(99, 102, 241, 0.35)',
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
             color: '#818cf8',
             marginBottom: 14,
+            overflow: 'hidden',
           }}>
-            <Lock size={28} />
+            {schoolLogo ? (
+              <img src={schoolLogo} alt="Logo Sekolah" style={{ width: '100%', height: '100%', objectFit: 'contain', padding: 6 }} />
+            ) : (
+              <Lock size={28} />
+            )}
           </div>
           <h1 style={{ fontSize: '1.5rem', margin: 0, fontWeight: 700, color: '#fff' }}>
             Login Dashboard Admin
@@ -81,7 +93,7 @@ export default function LoginPage({ onLoginSuccess }) {
                 className="form-input"
                 value={username}
                 onChange={e => setUsername(e.target.value)}
-                placeholder="Masukkan username (default: admin)"
+                placeholder="Masukkan username"
                 autoFocus
                 style={{
                   paddingLeft: 38,
@@ -169,9 +181,6 @@ export default function LoginPage({ onLoginSuccess }) {
           >
             <Tv size={18} /> Buka Mode Layar TV (Untuk Murid)
           </button>
-          <p style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 12, marginBottom: 0 }}>
-            Login default: <code>admin</code> / <code>admin123</code> (dapat diubah di Pengaturan)
-          </p>
         </div>
       </div>
     </div>

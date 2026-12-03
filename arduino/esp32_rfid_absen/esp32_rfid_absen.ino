@@ -39,8 +39,8 @@ const char* WIFI_SSID     = "abun";       // Ganti dengan SSID Wi-Fi sekolah / r
 const char* WIFI_PASSWORD = "abunsungkar";   // Ganti dengan password Wi-Fi
 
 // URL Server VPS Cloud 24/7 (Menggunakan HTTPS Aman Cloudflare Tunnel)
-const String API_URL      = "https://usually-gone-anaheim-low.trycloudflare.com/api/rfid/tap";
-const String PING_URL     = "https://usually-gone-anaheim-low.trycloudflare.com/api/rfid/ping";
+const String API_URL      = "https://absen51.biz.id/api/rfid/tap";
+const String PING_URL     = "https://absen51.biz.id/api/rfid/ping";
 
 // --------------------------------------------------------------------------------------
 // 2. DEFINISI PIN HARDWARE (ESP32 VSPI)

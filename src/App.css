@@ -1539,9 +1539,26 @@ input:checked + .slider:before {
 /* ══════════════════════════════════════════════════════════════
    TV KIOSK STANDALONE DISPLAY (TANPA LAYOUT DASHBOARD / NO SIDEBAR)
    ══════════════════════════════════════════════════════════════ */
+/* Mode TV: /tv dibungkus bingkai portrait 9:16 seukuran Vivo Y55s (720x1280) */
+.tv-frame-stage {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  overflow: hidden;
+}
+.tv-frame-phone {
+  border: 0;
+  flex: none;
+  transform-origin: center center;
+  background: #020617;
+}
+
 .tv-kiosk-root {
-  min-height: 100vh;
-  width: 100vw;
+  min-height: 100dvh;
+  width: 100%;
   background: radial-gradient(circle at 20% 20%, #1e1b4b 0%, #0f172a 60%, #020617 100%);
   color: #f8fafc;
   display: flex;
@@ -1625,11 +1642,11 @@ input:checked + .slider:before {
 .tv-stat-pill {
   display: flex;
   align-items: center;
-  gap: 12px;
-  background: rgba(30, 41, 59, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 8px 18px;
-  border-radius: 999px;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  padding: 4px 8px;
+  border-radius: 0;
 }
 .tv-stat-num {
   font-size: 1.3rem;
@@ -1645,11 +1662,11 @@ input:checked + .slider:before {
 }
 
 .tv-icon-button {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: 10px;
-  background: rgba(30, 41, 59, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: transparent;
+  border: none;
   color: #cbd5e1;
   display: flex;
   align-items: center;
@@ -1658,17 +1675,15 @@ input:checked + .slider:before {
   transition: all 0.2s;
 }
 .tv-icon-button:hover {
-  background: rgba(79, 70, 229, 0.4);
+  background: rgba(255, 255, 255, 0.1);
   color: #ffffff;
-  border-color: #6366f1;
 }
 .tv-exit-btn:hover {
   background: rgba(220, 38, 38, 0.3) !important;
   color: #f87171 !important;
-  border-color: #ef4444 !important;
 }
 
-/* Floating Top Bar (Tanpa Navbar / Tanpa Tombol Keluar) */
+/* Floating Top Bar (Tanpa Card Background) */
 .tv-floating-topbar {
   padding: 20px 36px 0;
   display: flex;
@@ -1682,48 +1697,44 @@ input:checked + .slider:before {
   display: flex;
   align-items: center;
   gap: 14px;
-  background: rgba(15, 23, 42, 0.72);
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 10px 20px;
-  border-radius: 16px;
+  background: transparent;
+  backdrop-filter: none;
+  border: none;
+  padding: 6px 8px;
 }
 
 .tv-float-clock {
   text-align: center;
-  background: rgba(15, 23, 42, 0.72);
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 10px 28px;
-  border-radius: 16px;
+  background: transparent;
+  backdrop-filter: none;
+  border: none;
+  padding: 6px 12px;
 }
 
 .tv-float-status {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: rgba(15, 23, 42, 0.72);
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 8px 14px;
-  border-radius: 16px;
+  background: transparent;
+  backdrop-filter: none;
+  border: none;
+  padding: 6px 8px;
 }
 
 .tv-esp-indicator {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px;
-  border-radius: 10px;
-  background: rgba(30, 41, 59, 0.7);
+  padding: 4px 8px;
+  background: transparent;
 }
 
 /* ── FULLSCREEN CAMERA STAGE (STEP 2) ── */
 .tv-fullscreen-camera-stage {
   position: fixed;
   inset: 0;
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100dvh;
   background: #020617;
   z-index: 999;
   overflow: hidden;
@@ -1751,8 +1762,8 @@ input:checked + .slider:before {
 
 .tv-face-target-fullscreen {
   position: absolute;
-  width: 340px;
-  height: 380px;
+  width: clamp(200px, 54vw, 340px);
+  height: clamp(230px, 46dvh, 380px);
   pointer-events: none;
 }
 
@@ -1819,11 +1830,35 @@ input:checked + .slider:before {
 
 .tv-cam-overlay-controls {
   position: absolute;
-  top: 28px;
-  right: 32px;
+  top: max(16px, env(safe-area-inset-top, 16px));
+  right: 24px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  z-index: 5;
+}
+
+.tv-cam-switch-btn {
+  background: rgba(59, 130, 246, 0.25);
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  color: #bfdbfe;
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  backdrop-filter: blur(12px);
+  transition: all 0.2s;
+}
+
+.tv-cam-switch-btn:hover {
+  background: rgba(59, 130, 246, 0.42);
+  color: #ffffff;
 }
 
 .tv-wide-badge {
@@ -1907,7 +1942,7 @@ input:checked + .slider:before {
 /* TV Main Content Grid */
 .tv-main-grid {
   display: grid;
-  grid-template-columns: 1fr 380px;
+  grid-template-columns: 1fr;
   gap: 28px;
   padding: 28px 36px;
   flex: 1;
@@ -1922,18 +1957,18 @@ input:checked + .slider:before {
   }
 }
 
-/* TV Interaction Card (Layar Utama) */
+/* TV Interaction Card (Layar Utama Tanpa Card) */
 .tv-interaction-card {
-  background: rgba(30, 41, 59, 0.65);
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 24px;
-  padding: 40px;
+  background: transparent;
+  backdrop-filter: none;
+  border: none;
+  border-radius: 0;
+  padding: 24px 16px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+  box-shadow: none;
   position: relative;
 }
 
@@ -2565,10 +2600,54 @@ input:checked + .slider:before {
   }
 }
 
+.tv-mobile-school-logo {
+  display: none;
+}
+
 @media (max-width: 768px) {
-  /* Sembunyikan topbar & daftar hadir agar hanya tampil UI utama + jam kecil */
   .tv-floating-topbar {
-    display: none !important;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 0;
+    gap: 10px;
+  }
+
+  .tv-float-brand {
+    gap: 10px;
+    padding: 4px 0;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .tv-logo-box {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    flex-shrink: 0;
+  }
+
+  .tv-school-name {
+    font-size: 1rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tv-school-sub {
+    display: none;
+  }
+
+  .tv-float-status {
+    gap: 4px;
+    padding: 4px 0;
+    flex-shrink: 0;
+  }
+
+  .tv-stat-num {
+    font-size: 1.05rem;
+  }
+
+  .tv-icon-button {
+    width: 34px;
+    height: 34px;
   }
 
   .tv-ticker-panel {
@@ -2576,24 +2655,12 @@ input:checked + .slider:before {
   }
 
   .tv-mobile-mini-clock {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.9rem;
-    font-weight: 700;
-    color: #a5b4fc;
-    background: rgba(15, 23, 42, 0.7);
-    border: 1px solid rgba(165, 180, 252, 0.2);
-    padding: 5px 14px;
-    border-radius: 999px;
-    margin-bottom: 20px;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0.5px;
+    display: none;
   }
 
   .tv-main-grid {
-    padding: 16px;
-    min-height: 100vh;
+    padding: 12px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+    gap: 16px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2601,25 +2668,24 @@ input:checked + .slider:before {
 
   .tv-interaction-card {
     width: 100%;
-    min-height: calc(100vh - 32px);
-    padding: 28px 18px;
+    padding: 16px 10px;
     border-radius: 20px;
     justify-content: center;
   }
 
   .tv-nfc-huge-ring {
-    width: 104px;
-    height: 104px;
-    margin-bottom: 18px;
+    width: 96px;
+    height: 96px;
+    margin-bottom: 16px;
   }
 
   .tv-nfc-huge-ring svg {
-    width: 48px;
-    height: 48px;
+    width: 44px;
+    height: 44px;
   }
 
   .tv-main-title {
-    font-size: 1.35rem;
+    font-size: clamp(1.25rem, 5vw, 1.65rem);
     line-height: 1.25;
   }
 
@@ -2634,45 +2700,61 @@ input:checked + .slider:before {
   }
 
   .tv-scanner-field {
-    padding: 14px 16px 14px 46px;
+    padding: 13px 16px 13px 44px;
     font-size: 1rem;
   }
 
   .tv-input-scanner-icon {
     left: 14px;
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
   }
 
   .tv-submit-btn {
-    padding: 14px;
+    padding: 13px;
     width: 100%;
     font-size: 1rem;
   }
 
   .tv-status-badge {
-    margin-top: 18px;
+    margin-top: 16px;
     font-size: 0.78rem;
     padding: 6px 14px;
   }
 
+  .tv-time-text {
+    font-size: 1.75rem;
+  }
+
   /* Step 3 Mobile */
+  .tv-success-icon-burst svg {
+    width: 68px;
+    height: 68px;
+  }
+
   .tv-success-title {
-    font-size: 1.6rem;
+    font-size: 1.55rem;
   }
 
   .tv-success-sub {
-    font-size: 0.95rem;
+    font-size: 0.92rem;
+    margin-bottom: 14px;
+  }
+
+  .tv-status-badge-lg {
+    font-size: 0.9rem;
+    padding: 6px 16px;
+    margin-bottom: 18px;
   }
 
   .tv-result-details-grid {
     grid-template-columns: 1fr;
-    padding: 16px;
-    gap: 12px;
+    padding: 14px 16px;
+    gap: 10px;
   }
 
   .tv-detail-val {
-    font-size: 1rem;
+    font-size: 0.98rem;
   }
 
   .tv-next-student-btn {
@@ -2684,10 +2766,11 @@ input:checked + .slider:before {
 
   /* Step 2 Fullscreen Camera Mobile */
   .tv-cam-overlay-controls {
-    top: 12px;
+    top: max(12px, env(safe-area-inset-top, 12px));
     left: 12px;
     right: 12px;
     justify-content: space-between;
+    gap: 8px;
   }
 
   .tv-wide-badge {
@@ -2695,13 +2778,18 @@ input:checked + .slider:before {
     padding: 6px 10px;
   }
 
+  .tv-cam-switch-btn {
+    padding: 7px 10px;
+    font-size: 0.78rem;
+  }
+
   .tv-cam-cancel-btn {
-    padding: 7px 14px;
-    font-size: 0.82rem;
+    padding: 7px 12px;
+    font-size: 0.8rem;
   }
 
   .tv-cam-overlay-owner {
-    top: 60px;
+    top: calc(58px + env(safe-area-inset-top, 0px));
     left: 12px;
     right: 12px;
     padding: 10px 14px;
@@ -2710,39 +2798,108 @@ input:checked + .slider:before {
   }
 
   .tv-cam-owner-avatar {
-    width: 48px;
-    height: 48px;
+    width: 46px;
+    height: 46px;
     border-radius: 10px;
-    font-size: 1.2rem;
+    font-size: 1.15rem;
   }
 
   .tv-cam-owner-name {
-    font-size: 1.05rem;
+    font-size: 1rem;
   }
 
   .tv-cam-owner-meta {
-    font-size: 0.78rem;
-  }
-
-  .tv-face-target-fullscreen {
-    width: 230px;
-    height: 270px;
+    font-size: 0.76rem;
   }
 
   .tv-cam-mismatch-floating {
     top: auto;
-    bottom: 84px;
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
     width: calc(100% - 24px);
     padding: 12px 16px;
   }
 
   .tv-cam-overlay-bottom {
-    bottom: 16px;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
     width: calc(100% - 24px);
     justify-content: center;
     padding: 10px 16px;
-    font-size: 0.85rem;
+    font-size: 0.84rem;
     text-align: center;
+  }
+}
+
+@media (max-width: 440px) {
+  .tv-cam-switch-btn span {
+    display: none;
+  }
+}
+
+/* Layar pendek / HP landscape */
+@media (max-height: 620px) {
+  .tv-floating-topbar {
+    padding-top: 10px;
+  }
+
+  .tv-main-grid {
+    padding-top: 10px;
+    padding-bottom: 12px;
+  }
+
+  .tv-interaction-card {
+    padding: 8px 12px;
+  }
+
+  .tv-nfc-huge-ring {
+    width: 78px;
+    height: 78px;
+    margin-bottom: 10px;
+  }
+
+  .tv-nfc-huge-ring svg {
+    width: 36px;
+    height: 36px;
+  }
+
+  .tv-main-title {
+    font-size: clamp(1.2rem, 3.2vw, 1.7rem);
+    margin-bottom: 6px;
+  }
+
+  .tv-main-subtitle {
+    font-size: 0.9rem;
+    margin-bottom: 14px;
+  }
+
+  .tv-status-badge {
+    margin-top: 10px !important;
+  }
+
+  .tv-time-text {
+    font-size: 1.55rem;
+  }
+
+  .tv-success-icon-burst svg {
+    width: 58px;
+    height: 58px;
+  }
+
+  .tv-success-title {
+    font-size: 1.5rem;
+    margin-top: 8px;
+  }
+
+  .tv-status-badge-lg {
+    margin-bottom: 12px;
+  }
+
+  .tv-result-details-grid {
+    padding: 12px 16px;
+    gap: 10px;
+  }
+
+  .tv-countdown-message {
+    margin-top: 12px;
   }
 }
 
@@ -3568,6 +3725,865 @@ input:checked + .slider:before {
     padding-right: 20px;
   }
 }
+
+/* ==========================================================================
+   SURELOCK KIOSK LOCKDOWN STYLE (/portal & /beranda) - WHITE DEFAULT THEME
+   ========================================================================== */
+.surelock-root {
+  min-height: 100vh;
+  width: 100vw;
+  background: #ffffff;
+  color: #0f172a;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.surelock-wallpaper {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(circle at 50% 35%, #ffffff 0%, #f8fafc 70%, #f1f5f9 100%);
+}
+.surelock-grid-pattern {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+.surelock-glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(110px);
+  opacity: 0.14;
+}
+.surelock-glow-1 {
+  width: 480px;
+  height: 480px;
+  background: #38bdf8;
+  top: -140px;
+  left: 10%;
+}
+.surelock-glow-2 {
+  width: 480px;
+  height: 480px;
+  background: #818cf8;
+  bottom: -140px;
+  right: 10%;
+}
+
+/* Top Android Locked Status Bar */
+.surelock-statusbar {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 24px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 0.85rem;
+}
+.sl-status-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sl-brand-name {
+  font-weight: 700;
+  color: #0f172a;
+}
+.sl-lock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #fef3c7;
+  color: #d97706;
+  border: 1px solid #fcd34d;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+}
+.sl-status-center {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: #334155;
+}
+.sl-clock {
+  font-family: 'Courier New', monospace;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+.sl-date-sep {
+  color: #94a3b8;
+}
+.sl-date {
+  color: #64748b;
+  font-size: 0.82rem;
+}
+.sl-status-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.sl-battery {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  font-size: 0.82rem;
+  color: #334155;
+}
+
+/* Main Stage & App Icons Grid */
+.surelock-stage {
+  position: relative;
+  z-index: 10;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.surelock-school-header {
+  text-align: center;
+  margin-bottom: 44px;
+}
+.sl-emblem {
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 14px auto;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+.surelock-school-header h1 {
+  font-size: 1.75rem;
+  font-weight: 800;
+  margin: 0 0 6px 0;
+  letter-spacing: -0.3px;
+  color: #0f172a;
+}
+.surelock-school-header p {
+  margin: 0;
+  font-size: 0.95rem;
+  color: #64748b;
+}
+
+.surelock-app-grid {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 56px;
+  flex-wrap: wrap;
+}
+
+.surelock-app-item {
+  background: transparent;
+  border: none;
+  padding: 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  outline: none;
+}
+.surelock-app-item:hover {
+  transform: translateY(-6px) scale(1.04);
+}
+.surelock-app-item:active {
+  transform: scale(0.95);
+}
+
+.surelock-app-icon {
+  width: 136px;
+  height: 136px;
+  border-radius: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 14px 28px rgba(37, 99, 235, 0.22), 0 4px 10px rgba(0, 0, 0, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+  margin-bottom: 16px;
+}
+.sl-icon-absen {
+  background: linear-gradient(145deg, #0ea5e9 0%, #2563eb 100%);
+  border: 2px solid rgba(255, 255, 255, 0.6);
+}
+.sl-icon-admin {
+  background: linear-gradient(145deg, #6366f1 0%, #4338ca 100%);
+  border: 2px solid rgba(255, 255, 255, 0.6);
+}
+.sl-icon-shine {
+  position: absolute;
+  top: -40%;
+  left: -25%;
+  width: 150%;
+  height: 75%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0) 100%);
+  transform: rotate(-18deg);
+  pointer-events: none;
+}
+.sl-app-badge {
+  position: absolute;
+  bottom: 10px;
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 999px;
+  letter-spacing: 0.5px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+.sl-badge-amber {
+  color: #fef3c7;
+}
+
+.surelock-app-label {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #0f172a;
+  text-shadow: none;
+  margin-bottom: 3px;
+}
+.surelock-app-sub {
+  font-size: 0.84rem;
+  color: #64748b;
+  font-weight: 500;
+}
+
+/* Bottom Bar */
+.surelock-bottombar {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 24px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid #e2e8f0;
+}
+.sl-footer-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: #64748b;
+  font-weight: 600;
+}
+.sl-online-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.6);
+}
+.surelock-unlock-btn {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  padding: 7px 14px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: all 0.2s;
+}
+.surelock-unlock-btn:hover {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #b45309;
+}
+
+/* Light theme PIN Modal inside SureLock White */
+.surelock-root .kiosk-pin-overlay {
+  background: rgba(15, 23, 42, 0.55);
+}
+.surelock-root .kiosk-pin-modal {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+}
+.surelock-root .pin-modal-header h3 {
+  color: #0f172a;
+}
+.surelock-root .pin-modal-header p {
+  color: #64748b;
+}
+.surelock-root .pin-dot {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+}
+.surelock-root .pin-dot.filled {
+  background: #2563eb;
+  border-color: #2563eb;
+}
+.surelock-root .pin-key-btn {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+}
+.surelock-root .pin-key-btn:hover {
+  background: #e2e8f0;
+}
+.surelock-root .pin-key-special {
+  color: #64748b;
+}
+
+@media (max-width: 600px) {
+  .surelock-statusbar {
+    padding: 8px 14px;
+    font-size: 0.75rem;
+  }
+  .sl-lock-pill, .sl-date, .sl-date-sep {
+    display: none;
+  }
+  .surelock-app-grid {
+    gap: 28px;
+  }
+  .surelock-app-icon {
+    width: 110px;
+    height: 110px;
+    border-radius: 26px;
+  }
+}
+
+/* ==========================================================================
+   PURE ANDROID 1:1 LAUNCHER PORTAL (/portal & /beranda)
+   ========================================================================== */
+.android-pure-root {
+  min-height: 100vh;
+  width: 100vw;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  user-select: none;
+  font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.android-pure-grid {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 56px;
+  flex-wrap: wrap;
+  padding: 24px;
+}
+
+.android-app-tile {
+  background: transparent;
+  border: none;
+  padding: 8px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  outline: none;
+  transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+.android-app-tile:hover {
+  transform: scale(1.05);
+}
+.android-app-tile:active {
+  transform: scale(0.92);
+}
+
+.android-app-squircle {
+  width: 108px;
+  height: 108px;
+  border-radius: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+.android-bg-blue {
+  background: linear-gradient(145deg, #0ea5e9 0%, #2563eb 100%);
+}
+.android-bg-indigo {
+  background: linear-gradient(145deg, #6366f1 0%, #4338ca 100%);
+}
+
+.android-app-name {
+  font-size: 1rem;
+  font-weight: 500;
+  color: #1f2937;
+  letter-spacing: 0.1px;
+}
+
+.android-subtle-lock-btn {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  color: #9ca3af;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.45;
+  transition: all 0.2s;
+}
+.android-subtle-lock-btn:hover {
+  opacity: 1;
+  background: #fef3c7;
+  border-color: #fcd34d;
+  color: #d97706;
+}
+
+/* Light PIN modal inside Pure Android Portal */
+.android-pure-root .kiosk-pin-overlay {
+  background: rgba(15, 23, 42, 0.45);
+}
+.android-pure-root .kiosk-pin-modal {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+}
+.android-pure-root .pin-modal-header h3 {
+  color: #0f172a;
+}
+.android-pure-root .pin-modal-header p {
+  color: #64748b;
+}
+.android-pure-root .pin-dot {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+}
+.android-pure-root .pin-dot.filled {
+  background: #2563eb;
+  border-color: #2563eb;
+}
+.android-pure-root .pin-key-btn {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+}
+.android-pure-root .pin-key-btn:hover {
+  background: #e2e8f0;
+}
+.android-pure-root .pin-key-special {
+  color: #64748b;
+}
+
+@media (max-width: 600px) {
+  .android-pure-grid {
+    gap: 40px;
+  }
+  .android-app-squircle {
+    width: 88px;
+    height: 88px;
+    border-radius: 22px;
+  }
+}
+
+/* ── Mobile App (PWA) Experience ── */
+html, body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+}
+
+.mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  .mobile-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1035;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: center;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid #e2e8f0;
+    box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.08);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mobile-bottom-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 2px;
+    border: none;
+    background: transparent;
+    color: #64748b;
+    text-decoration: none;
+    font-size: 0.68rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color 0.15s ease;
+  }
+
+  .mobile-bottom-item:hover,
+  .mobile-bottom-item:focus {
+    text-decoration: none;
+    color: #2563eb;
+    outline: none;
+  }
+
+  .mobile-bottom-icon {
+    width: 40px;
+    height: 26px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s ease, transform 0.15s ease;
+  }
+
+  .mobile-bottom-item.active {
+    color: #2563eb;
+  }
+
+  .mobile-bottom-item.active .mobile-bottom-icon {
+    background: #dbeafe;
+    color: #1d4ed8;
+  }
+
+  .content-wrapper {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .main-footer {
+    margin-bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+    font-size: 0.78rem !important;
+    padding: 10px 14px !important;
+  }
+
+  .mobile-brand-title {
+    max-width: 170px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Mencegah auto-zoom di iOS Safari saat tap input */
+  input.form-control,
+  select.form-control,
+  textarea.form-control,
+  .form-input {
+    font-size: 16px !important;
+  }
+}
+
+.pwa-install-banner {
+  position: fixed;
+  right: 16px;
+  bottom: 20px;
+  z-index: 1050;
+  max-width: 360px;
+  width: calc(100% - 32px);
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.35);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+@media (max-width: 767.98px) {
+  .pwa-install-banner {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: none;
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.pwa-install-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: #2563eb;
+}
+
+.pwa-install-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pwa-install-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.pwa-install-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.pwa-install-desc {
+  font-size: 0.74rem;
+  color: #cbd5e1;
+  margin-top: 2px;
+  line-height: 1.3;
+}
+
+.pwa-install-btn {
+  background: #2563eb;
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.pwa-install-btn:hover {
+  background: #1d4ed8;
+}
+
+.pwa-install-close {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  padding: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pwa-status-stack {
+  position: fixed;
+  left: 16px;
+  bottom: 20px;
+  z-index: 1051;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+}
+
+.pwa-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #f8fafc;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.pwa-status-pill.is-offline {
+  background: #b45309;
+}
+
+.pwa-status-pill.is-pending {
+  background: #0369a1;
+}
+
+.pwa-status-pill.is-update {
+  background: #1d4ed8;
+}
+
+.pwa-status-action {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pwa-status-action:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.pwa-status-action:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .pwa-status-stack {
+    left: 12px;
+    right: 12px;
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* PWA Splash Screen */
+.pwa-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: linear-gradient(160deg, #0f172a 0%, #1e293b 55%, #0f172a 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #f8fafc;
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity 0.38s ease, transform 0.38s ease;
+}
+
+.pwa-splash.is-fading {
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
+}
+
+.pwa-splash-glow {
+  position: absolute;
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.35) 0%, rgba(37, 99, 235, 0) 70%);
+  pointer-events: none;
+}
+
+.pwa-splash-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 24px;
+  animation: pwaSplashPop 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pwa-splash-logo-wrap {
+  width: 96px;
+  height: 96px;
+  border-radius: 26px;
+  padding: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 20px 45px rgba(37, 99, 235, 0.35);
+  margin-bottom: 18px;
+}
+
+.pwa-splash-logo {
+  width: 100%;
+  height: 100%;
+  border-radius: 20px;
+  object-fit: cover;
+  display: block;
+}
+
+.pwa-splash-title {
+  margin: 0;
+  font-size: 1.9rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.pwa-splash-subtitle {
+  margin: 4px 0 22px;
+  font-size: 0.92rem;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.pwa-splash-loader {
+  width: 140px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.pwa-splash-loader-bar {
+  display: block;
+  width: 45%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #3b82f6, #60a5fa);
+  animation: pwaSplashProgress 1.2s ease-in-out infinite;
+}
+
+.pwa-splash-footer {
+  position: absolute;
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  font-weight: 600;
+}
+
+@keyframes pwaSplashPop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pwaSplashProgress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
 
 
 

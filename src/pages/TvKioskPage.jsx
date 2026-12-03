@@ -174,6 +174,7 @@ export default function TvKioskPage() {
                 pitch: cur.aiVoicePitch,
               });
               const scannedUid = (data.uid || data.rfid || 'KARTU').trim();
+              setUnregisteredCountdown(5);
               setUnregisteredAlert({ uid: scannedUid });
               toast.error(`[ESP32/RFID] Kartu RFID ${scannedUid} belum terdaftar!`, {
                 style: { fontSize: '1.1rem', padding: '14px 20px' }
@@ -199,7 +200,7 @@ export default function TvKioskPage() {
   useEffect(() => {
     async function initKiosk() {
       try {
-        const todayStr = new Date().toISOString().slice(0, 10);
+        const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
         const [sett, recs, students] = await Promise.all([
           getSettings().catch(() => null),
           getAttendance(todayStr).catch(() => []),
@@ -240,7 +241,6 @@ export default function TvKioskPage() {
       return;
     }
 
-    setUnregisteredCountdown(5);
     let count = 5;
 
     if (unregisteredInterval.current) {
@@ -304,6 +304,7 @@ export default function TvKioskPage() {
         rate: cur.aiVoiceRate,
         pitch: cur.aiVoicePitch,
       });
+      setUnregisteredCountdown(5);
       setUnregisteredAlert({ uid: code });
       toast.error(err.message || 'Kartu RFID tidak ditemukan!', {
         style: { fontSize: '1.2rem', padding: '16px 24px', maxWidth: '500px' }
@@ -366,9 +367,17 @@ export default function TvKioskPage() {
         const confidence = Math.round((1 - distance) * 100);
         const photo = webcamRef.current?.getScreenshot();
 
-        // Cek keterlambatan
-        const nowHourMin = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
-        const isLate = settings.jamTerlambat ? (nowHourMin > settings.jamTerlambat) : false;
+    // Cek keterlambatan & batas jam pulang
+        const cur = settingsRef.current;
+        const nowHourMin = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false });
+        const jamTerlambat = cur.jamTerlambat || '07:30';
+        const jamPulang = cur.jamPulang || '14:00';
+        let computedStatus = 'Tepat Waktu';
+        if (jamPulang && nowHourMin > jamPulang) {
+          computedStatus = 'Alpa';
+        } else if (jamTerlambat && nowHourMin > jamTerlambat) {
+          computedStatus = 'Terlambat';
+        }
 
         try {
           const recRes = await recordAttendance({
@@ -382,10 +391,13 @@ export default function TvKioskPage() {
           });
 
           const savedTime = recRes.record?.time || nowHourMin;
-          const savedLate = recRes.record?.status ? (recRes.record.status === 'Terlambat') : isLate;
+          const savedStatus = recRes.record?.status || computedStatus;
+          const isAlpa = savedStatus === 'Alpa';
+          const savedLate = savedStatus === 'Terlambat';
 
           const recordData = {
             status: 'hadir',
+            attendanceStatus: savedStatus,
             name: targetStudent.name,
             studentId: targetStudent.studentId,
             kelas: targetStudent.kelas,
@@ -394,17 +406,19 @@ export default function TvKioskPage() {
             photo,
             time: savedTime,
             isLate: savedLate,
+            isAlpa,
           };
 
           setRecentResult(recordData);
-          setStep(3); // Tampilan Sukses Layar Lebar!
+          setStep(3); // Tampilan Sukses / Hasil Layar Lebar!
 
-          const cur = settingsRef.current;
-          if (cur.soundEnabled !== false) playSound('success');
+          if (cur.soundEnabled !== false) playSound(isAlpa ? 'error' : 'success');
           speakAI(
-            savedLate
-              ? `Terima kasih ${targetStudent.name}, absensi berhasil tercatat, namun Anda terlambat hari ini.`
-              : `Terima kasih ${targetStudent.name}, absensi berhasil tercatat. Selamat belajar!`,
+            isAlpa
+              ? `Maaf ${targetStudent.name}, absensi dilakukan di luar jam pulang sehingga tercatat Alpa.`
+              : savedLate
+                ? `Terima kasih ${targetStudent.name}, absensi berhasil tercatat, namun Anda terlambat hari ini.`
+                : `Terima kasih ${targetStudent.name}, absensi berhasil tercatat. Selamat belajar!`,
             {
               enabled: cur.aiVoiceEnabled !== false,
               voiceName: cur.aiVoiceName,
@@ -414,7 +428,7 @@ export default function TvKioskPage() {
           );
 
           // Refresh history hari ini
-          const todayStr = new Date().toISOString().slice(0, 10);
+          const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
           getAttendance(todayStr).then(setTodayRecords).catch(() => {});
 
           // Auto reset countdown (4 detik)
@@ -596,24 +610,11 @@ export default function TvKioskPage() {
             <span className="tv-wide-badge">0.5x WIDE</span>
             <button
               type="button"
+              className="tv-cam-switch-btn"
               onClick={handleSwitchCamera}
               title="Ganti perangkat kamera"
-              style={{
-                background: 'rgba(59, 130, 246, 0.25)',
-                border: '1px solid rgba(96, 165, 250, 0.45)',
-                color: '#bfdbfe',
-                padding: '8px 14px',
-                borderRadius: 12,
-                fontSize: '0.85rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                backdropFilter: 'blur(12px)',
-              }}
             >
-              <SwitchCamera size={16} /> Ganti Kamera
+              <SwitchCamera size={16} /> <span>Ganti Kamera</span>
             </button>
             <button className="tv-cam-cancel-btn" onClick={resetKiosk}>
               Batalkan
@@ -643,8 +644,12 @@ export default function TvKioskPage() {
       {step !== 2 && (
         <div className="tv-floating-topbar">
           <div className="tv-float-brand">
-            <div className="tv-logo-box">
-              <School size={28} color="#FFFFFF" />
+            <div className="tv-logo-box" style={settings.schoolLogo ? { background: 'transparent', boxShadow: 'none', overflow: 'visible' } : undefined}>
+              {settings.schoolLogo ? (
+                <img src={settings.schoolLogo} alt="Logo Sekolah" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+              ) : (
+                <School size={28} color="#FFFFFF" />
+              )}
             </div>
             <div>
               <h1 className="tv-school-name">{settings.schoolName || 'SMA Negeri 1 Indonesia'}</h1>
@@ -652,30 +657,20 @@ export default function TvKioskPage() {
             </div>
           </div>
 
-          <div className="tv-float-clock">
-            <div className="tv-time-text">{timeString}</div>
-            <div className="tv-date-text">{dateString}</div>
-          </div>
-
           <div className="tv-float-status">
-            <div className="tv-esp-indicator">
+            <div className="tv-esp-indicator" title={espOnline ? 'Scanner Online' : 'Scanner Siap'}>
               <Radio size={16} color={espOnline ? '#22c55e' : '#818cf8'} className={espOnline ? 'pulse' : ''} />
-              <span style={{fontSize:'0.78rem', fontWeight:700, color: espOnline ? '#4ade80' : '#c7d2fe'}}>
-                {espOnline ? 'SCANNER ONLINE' : 'SCANNER SIAP'}
-              </span>
             </div>
 
-            <div className="tv-stat-pill">
+            <div className="tv-stat-pill" title={`Hadir Hari Ini: ${todayRecords.length}`}>
               <Users size={18} color="#34d399" />
               <span className="tv-stat-num">{todayRecords.length}</span>
-              <span className="tv-stat-label">Hadir</span>
             </div>
 
             <button 
               className="tv-icon-button"
               onClick={() => navigate('/portal')}
               title="Kembali ke Beranda Kiosk"
-              style={{ background: 'rgba(59, 130, 246, 0.2)', borderColor: 'rgba(59, 130, 246, 0.4)' }}
             >
               <Home size={18} color="#60a5fa" />
             </button>
@@ -701,6 +696,11 @@ export default function TvKioskPage() {
           {/* STEP 1: TAP KARTU RFID DI LAYAR TV */}
           {step === 1 && (
             <div className="tv-step-tap-view">
+              {/* Logo sekolah khusus tampilan HP (saat topbar tersembunyi) */}
+              {settings.schoolLogo && (
+                <img src={settings.schoolLogo} alt="Logo Sekolah" className="tv-mobile-school-logo" />
+              )}
+
               {/* Jam kecil khusus tampilan HP */}
               <div className="tv-mobile-mini-clock">
                 <Clock size={14} />
@@ -736,9 +736,9 @@ export default function TvKioskPage() {
                 </button>
               </form>
 
-              <div className="tv-status-badge">
-                <span className="tv-green-pulse"></span>
-                <span>Sensor RFID Aktif & Siap Digunakan</span>
+              <div className="tv-status-badge" style={{ flexDirection: 'column', gap: 4, background: 'transparent', border: 'none', marginTop: 20 }}>
+                <div className="tv-time-text">{timeString}</div>
+                <div className="tv-date-text">{dateString}</div>
               </div>
             </div>
           )}
@@ -749,15 +749,28 @@ export default function TvKioskPage() {
               {recentResult.status === 'hadir' ? (
                 <div className="tv-success-card-content">
                   <div className="tv-success-icon-burst">
-                    <CheckCircle size={96} color="#22c55e" />
+                    {recentResult.isAlpa ? (
+                      <AlertTriangle size={96} color="#ef4444" />
+                    ) : (
+                      <CheckCircle size={96} color="#22c55e" />
+                    )}
                   </div>
 
-                  <h2 className="tv-success-title">VERIFIKASI BERHASIL!</h2>
-                  <p className="tv-success-sub">Kartu RFID dan Wajah Murid Terverifikasi Cocok 100%.</p>
+                  <h2 className="tv-success-title" style={recentResult.isAlpa ? { color: '#ef4444' } : undefined}>
+                    {recentResult.isAlpa ? 'TERCATAT ALPA' : 'VERIFIKASI BERHASIL!'}
+                  </h2>
+                  <p className="tv-success-sub">
+                    {recentResult.isAlpa
+                      ? `Absensi dilakukan di luar jam pulang sekolah (${settings.jamPulang || '14:00'} WIB).`
+                      : 'Kartu RFID dan Wajah Murid Terverifikasi Cocok 100%.'}
+                  </p>
 
-                  <div className={`tv-status-badge-lg ${recentResult.isLate ? 'late' : 'ontime'}`}>
+                  <div
+                    className={`tv-status-badge-lg ${recentResult.isAlpa ? 'alpa' : recentResult.isLate ? 'late' : 'ontime'}`}
+                    style={recentResult.isAlpa ? { background: 'rgba(239, 68, 68, 0.2)', color: '#f87171', border: '1px solid #ef4444' } : undefined}
+                  >
                     <ShieldCheck size={20} />
-                    <span>{recentResult.isLate ? 'TERLAMBAT' : 'TEPAT WAKTU'}</span>
+                    <span>{recentResult.isAlpa ? 'ALPA (DI LUAR JAM PULANG)' : recentResult.isLate ? 'TERLAMBAT' : 'TEPAT WAKTU'}</span>
                   </div>
 
                   <div className="tv-result-details-grid">
@@ -833,43 +846,6 @@ export default function TvKioskPage() {
           )}
 
         </main>
-
-        {/* KOLOM KANAN: LIVE CHECK-IN TICKER HARI INI */}
-        <aside className="tv-ticker-panel">
-          <div className="tv-ticker-header">
-            <Clock size={20} color="#818cf8" />
-            <h3>Presensi Terkini Hari Ini ({todayRecords.length})</h3>
-          </div>
-
-          <div className="tv-ticker-list">
-            {todayRecords.length === 0 ? (
-              <div className="tv-ticker-empty">
-                <Clock size={40} style={{ opacity: 0.3, marginBottom: 8 }} />
-                <p>Belum ada rekaman presensi hari ini.</p>
-                <span>Silakan murid pertama menempelkan kartu.</span>
-              </div>
-            ) : (
-              todayRecords.map((r, i) => (
-                <div key={r.id || i} className="tv-ticker-item">
-                  <div className="tv-ticker-photo-wrap">
-                    {r.photo ? (
-                      <img src={r.photo} alt={r.studentName} className="tv-ticker-img" />
-                    ) : (
-                      <div className="tv-ticker-fallback">{r.studentName?.[0]}</div>
-                    )}
-                  </div>
-                  <div className="tv-ticker-info">
-                    <div className="tv-ticker-name" title={r.studentName}>{r.studentName}</div>
-                    <div className="tv-ticker-meta">Kelas {r.kelas || '-'} · NIS: {r.studentId}</div>
-                  </div>
-                  <div className="tv-ticker-time-badge">
-                    {r.time}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </aside>
 
       </div>
       )}

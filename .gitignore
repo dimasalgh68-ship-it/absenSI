@@ -25,6 +25,10 @@ dist-ssr
 
 .vercel
 
+# Deploy lokal berisi kredensial VPS
+deploy_vps.py
+vps.md
+
 # Arduino build intermediates (keep .bin)
 *.elf
 *.map

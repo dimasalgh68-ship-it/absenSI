@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { 
   Settings, School, Clock, Camera, Database, Save, 
   Download, Trash2, CheckCircle, AlertTriangle, Volume2, 
-  VolumeX, ShieldCheck, RefreshCw, KeyRound 
+  VolumeX, ShieldCheck, RefreshCw, KeyRound, Upload 
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { getSettings, updateSettings, resetAttendance, BACKUP_URL, getSummary, getClasses, changeAdminPassword } from '../api';
+import { getSettings, updateSettings, resetAttendance, BACKUP_URL, getSummary, getClasses, changeAdminPassword, testFonnteWa } from '../api';
 import { speakAI, getAvailableVoices } from '../utils/aiVoice';
 
 export default function SettingsPage() {
@@ -16,10 +16,13 @@ export default function SettingsPage() {
   const [pwdForm, setPwdForm] = useState({ oldPassword: '', newPassword: '', newUsername: '' });
   const [savingPwd, setSavingPwd] = useState(false);
   const [voices, setVoices] = useState([]);
+  const [testWaPhone, setTestWaPhone] = useState('');
+  const [testingWa, setTestingWa] = useState(false);
 
   const [form, setForm] = useState({
     schoolName: 'SMA Negeri 1 Indonesia',
     schoolAddress: 'Jl. Merdeka No. 45',
+    schoolLogo: '',
     academicYear: '2026/2027',
     semester: 'Ganjil',
     jamMasuk: '07:00',
@@ -32,6 +35,8 @@ export default function SettingsPage() {
     aiVoiceRate: 1.0,
     aiVoicePitch: 1.0,
     autoCapture: true,
+    waNotifyEnabled: false,
+    fonnteToken: '',
   });
 
   useEffect(() => {
@@ -103,6 +108,7 @@ export default function SettingsPage() {
     const defaults = {
       schoolName: 'SMA Negeri 1 Indonesia',
       schoolAddress: 'Jl. Merdeka No. 45',
+      schoolLogo: '',
       academicYear: '2026/2027',
       semester: 'Ganjil',
       jamMasuk: '07:00',
@@ -147,6 +153,42 @@ export default function SettingsPage() {
     } catch {
       toast.error('Gagal mereset data absensi');
     }
+  }
+
+  function handleLogoUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      return toast.error('File harus berupa gambar (PNG, JPG, SVG, WEBP)');
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSize = 256;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxSize || h > maxSize) {
+          if (w > h) {
+            h = Math.round((h * maxSize) / w);
+            w = maxSize;
+          } else {
+            w = Math.round((w * maxSize) / h);
+            h = maxSize;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/png');
+        setForm(f => ({ ...f, schoolLogo: dataUrl }));
+        toast.success('Logo sekolah dipilih! Klik "Simpan Pengaturan" untuk menerapkan ke seluruh halaman.');
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
   }
 
   async function handleChangePassword() {
@@ -245,6 +287,48 @@ export default function SettingsPage() {
 
             <div className="settings-grid">
               <div className="form-group settings-span-2">
+                <label>Logo Sekolah</label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+                  <div style={{
+                    width: 68,
+                    height: 68,
+                    borderRadius: 14,
+                    border: '1px solid #cbd5e1',
+                    background: '#f8fafc',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    overflow: 'hidden',
+                    flexShrink: 0,
+                  }}>
+                    {form.schoolLogo ? (
+                      <img src={form.schoolLogo} alt="Logo Sekolah" style={{ width: '100%', height: '100%', objectFit: 'contain', padding: 4 }} />
+                    ) : (
+                      <School size={30} color="#64748b" />
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <label className="btn btn-sm btn-outline-primary mb-0" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <Upload size={14} /> Upload Logo Sekolah
+                        <input type="file" accept="image/*" onChange={handleLogoUpload} style={{ display: 'none' }} />
+                      </label>
+                      {form.schoolLogo && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-danger"
+                          onClick={() => setForm(f => ({ ...f, schoolLogo: '' }))}
+                        >
+                          <Trash2 size={14} /> Hapus Logo
+                        </button>
+                      )}
+                    </div>
+                    <span className="form-hint">Format PNG/JPG/SVG (otomatis di-resize). Akan mengganti semua logo di Sidebar, Login, TV Kiosk, & Favicon.</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="form-group settings-span-2">
                 <label>Nama Sekolah / Institusi *</label>
                 <input 
                   type="text" 
@@ -288,6 +372,71 @@ export default function SettingsPage() {
                   <option value="Ganjil">Semester Ganjil</option>
                   <option value="Genap">Semester Genap</option>
                 </select>
+              </div>
+
+              {/* Pengaturan Notifikasi WhatsApp Fonnte */}
+              <div className="form-group settings-span-2" style={{ marginTop: 12, paddingTop: 16, borderTop: '1px solid #e2e8f0' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                  <div>
+                    <label style={{ margin: 0, fontSize: '1rem', fontWeight: 700 }}>Notifikasi WhatsApp Orang Tua (Fonnte)</label>
+                    <div className="form-hint">Kirim pesan WA otomatis ke orang tua jika siswa tercatat <strong>Terlambat</strong> atau <strong>Alpha</strong>.</div>
+                  </div>
+                  <label className="switch-wrap" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(form.waNotifyEnabled)}
+                      onChange={e => setForm(f => ({ ...f, waNotifyEnabled: e.target.checked }))}
+                    />
+                    <span style={{ fontWeight: 700, color: form.waNotifyEnabled ? '#16a34a' : '#64748b' }}>
+                      {form.waNotifyEnabled ? 'AKTIF' : 'NONAKTIF'}
+                    </span>
+                  </label>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                  <div>
+                    <label style={{ fontSize: '0.85rem' }}>Token API Fonnte</label>
+                    <input
+                      type="password"
+                      className="form-input"
+                      value={form.fonnteToken || ''}
+                      onChange={e => setForm(f => ({ ...f, fonnteToken: e.target.value }))}
+                      placeholder="Masukkan Token dari md.fonnte.com"
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '0.85rem' }}>Tes Kirim WA</label>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <input
+                        type="tel"
+                        className="form-input"
+                        value={testWaPhone}
+                        onChange={e => setTestWaPhone(e.target.value)}
+                        placeholder="081234567890"
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-success"
+                        style={{ whiteSpace: 'nowrap' }}
+                        disabled={testingWa}
+                        onClick={async () => {
+                          if (!testWaPhone) return toast.error('Masukkan nomor WA untuk tes');
+                          if (!form.fonnteToken) return toast.error('Masukkan Token Fonnte terlebih dahulu');
+                          setTestingWa(true);
+                          try {
+                            await testFonnteWa(testWaPhone, form.fonnteToken);
+                            toast.success('Pesan tes WA berhasil dikirim!');
+                          } catch (err) {
+                            toast.error(err.message || 'Gagal mengirim WA');
+                          }
+                          setTestingWa(false);
+                        }}
+                      >
+                        {testingWa ? 'Mengirim...' : 'Tes WA'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -335,7 +484,7 @@ export default function SettingsPage() {
                   value={form.jamPulang}
                   onChange={e => setForm(f => ({ ...f, jamPulang: e.target.value }))}
                 />
-                <span className="form-hint">Jam kepulangan murid.</span>
+                <span className="form-hint">Batas akhir absensi sekolah. Lewat jam ini dihitung Alpa.</span>
               </div>
 
               <div className="settings-info-box settings-span-2">
@@ -344,7 +493,8 @@ export default function SettingsPage() {
                   <strong>Aturan Otomatis Absensi:</strong>
                   <ul style={{margin:'4px 0 0 16px', padding:0, fontSize:'0.85rem'}}>
                     <li>Sebelum <strong>{form.jamTerlambat}</strong>: Ditandai <strong>Tepat Waktu</strong></li>
-                    <li>Setelah <strong>{form.jamTerlambat}</strong>: Ditandai <strong>Terlambat</strong></li>
+                    <li>Setelah <strong>{form.jamTerlambat}</strong> s/d <strong>{form.jamPulang}</strong>: Ditandai <strong>Terlambat</strong></li>
+                    <li>Di luar / Setelah <strong>{form.jamPulang}</strong>: Ditandai <strong style={{color:'#dc2626'}}>Alpa</strong></li>
                   </ul>
                 </div>
               </div>

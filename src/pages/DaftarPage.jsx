@@ -2,14 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as faceapi from 'face-api.js';
 import Webcam from 'react-webcam';
+import ExcelJS from 'exceljs';
 import toast from 'react-hot-toast';
 import { 
   UserPlus, Camera, CheckCircle, Trash2, Loader, 
   GraduationCap, CreditCard, Sparkles, RefreshCw, KeyRound,
-  Radio, AlertTriangle, ShieldCheck, Check, SwitchCamera
+  Radio, AlertTriangle, ShieldCheck, Check, SwitchCamera, Upload, Eye, Pencil, Download
 } from 'lucide-react';
-import { registerStudent, getStudents, deleteStudent, getClasses, updateStudent, getSettings } from '../api';
+import { registerStudent, getStudents, deleteStudent, getClasses, updateStudent, getSettings, importStudents } from '../api';
 import { getSavedCameraId, saveCameraId, listVideoCameras, buildVideoConstraints } from '../utils/camera';
+import StudentModal from '../components/StudentModal';
 
 const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model';
 
@@ -55,13 +57,16 @@ export default function DaftarPage() {
   const [modelsLoaded, setModelsLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [capturing, setCapturing] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [students, setStudents] = useState([]);
   const [classes, setClasses] = useState([]);
-  const [form, setForm] = useState({ name: '', studentId: '', kelas: '', rfid: '' });
+  const [form, setForm] = useState({ name: '', studentId: '', kelas: '', rfid: '', parentWa: '' });
   const [preview, setPreview] = useState(null);
   const [capturedDesc, setCapturedDesc] = useState(null);
   const [editRfidStudent, setEditRfidStudent] = useState(null);
   const [newRfidVal, setNewRfidVal] = useState('');
+  const [modalStudent, setModalStudent] = useState(null);
+  const [modalMode, setModalMode] = useState('view');
   
   // Real-time RFID scanner states
   const [espOnline, setEspOnline] = useState(false);
@@ -180,16 +185,16 @@ export default function DaftarPage() {
     }
   }
 
-  async function capturePhoto() {
+  async function processFaceImage(imgDataUrl, sourceLabel = 'Foto') {
     if (!modelsLoaded) return toast.error('Model AI belum siap');
     setCapturing(true);
     try {
-      const img = webcamRef.current?.getScreenshot();
-      if (!img) throw new Error('Tidak ada gambar');
-
       const image = new Image();
-      image.src = img;
-      await new Promise(r => { image.onload = r; });
+      image.src = imgDataUrl;
+      await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = () => reject(new Error('Gagal membaca file gambar'));
+      });
 
       const detection = await faceapi
         .detectSingleFace(image, new faceapi.TinyFaceDetectorOptions())
@@ -197,19 +202,65 @@ export default function DaftarPage() {
         .withFaceDescriptor();
 
       if (!detection) {
-        toast.error('Wajah tidak terdeteksi. Pastikan wajah terlihat jelas.');
+        toast.error('Wajah tidak terdeteksi. Pastikan wajah terlihat jelas menghadap ke depan.');
         setCapturing(false);
         return;
       }
 
       setCapturedDesc(Array.from(detection.descriptor));
-      setPreview(img);
+      setPreview(imgDataUrl);
       playSound('success');
-      toast.success('Wajah berhasil ditangkap!');
+      toast.success(`${sourceLabel} berhasil diproses & biometrik wajah terdeteksi!`);
     } catch (e) {
       toast.error('Gagal mendeteksi wajah: ' + e.message);
     }
     setCapturing(false);
+  }
+
+  async function capturePhoto() {
+    if (!modelsLoaded) return toast.error('Model AI belum siap');
+    const img = webcamRef.current?.getScreenshot();
+    if (!img) return toast.error('Tidak ada gambar dari kamera');
+    await processFaceImage(img, 'Foto kamera');
+  }
+
+  function handlePhotoUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      return toast.error('File harus berupa gambar (JPG, PNG, WEBP)');
+    }
+    if (!modelsLoaded) return toast.error('Model AI belum siap');
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = async () => {
+        // Resize agar ringan di database & cepat diproses face-api
+        const maxDim = 480;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const compressedUrl = canvas.toDataURL('image/jpeg', 0.85);
+        await processFaceImage(compressedUrl, 'Foto upload');
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
   }
 
   async function handleSubmit(e) {
@@ -235,7 +286,7 @@ export default function DaftarPage() {
       if (res.error) return toast.error(res.error);
       playSound('success');
       toast.success(`${form.name} berhasil didaftarkan!`);
-      setForm({ name: '', studentId: '', kelas: '', rfid: '' });
+      setForm({ name: '', studentId: '', kelas: '', rfid: '', parentWa: '' });
       setPreview(null);
       setCapturedDesc(null);
       setRfidConflict(null);
@@ -243,6 +294,93 @@ export default function DaftarPage() {
     } catch (err) { 
       toast.error(err.message || 'Gagal mendaftarkan murid'); 
     }
+  }
+
+  async function downloadTemplate() {
+    try {
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Murid');
+      ws.columns = [
+        { header: 'Nama', key: 'name', width: 30 },
+        { header: 'NIS', key: 'studentId', width: 16 },
+        { header: 'Kelas', key: 'kelas', width: 14 },
+        { header: 'RFID', key: 'rfid', width: 18 },
+        { header: 'WA Orang Tua', key: 'parentWa', width: 18 },
+      ];
+      ws.getRow(1).font = { bold: true };
+      ws.addRow({ name: 'Contoh: Dimas Al Ghofiqi', studentId: '2024001', kelas: 'X IPA 1', rfid: '3BB198DB', parentWa: '081234567890' });
+      const buf = await wb.xlsx.writeBuffer();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([buf], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      }));
+      a.download = 'Template_Import_Murid.xlsx';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch {
+      toast.error('Gagal membuat template Excel');
+    }
+  }
+
+  async function handleImportFile(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setImporting(true);
+    try {
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(await file.arrayBuffer());
+      const ws = wb.worksheets[0];
+      if (!ws) throw new Error('File Excel tidak memiliki sheet');
+
+      // Deteksi kolom dari baris header (toleran variasi penulisan)
+      const cols = {};
+      ws.getRow(1).eachCell((cell, col) => {
+        const h = String(cell.text || '').trim().toLowerCase();
+        if (/^(nama|name|nama murid)$/.test(h)) cols.name = col;
+        else if (/^(nis|id|student ?id|no induk)$/.test(h)) cols.studentId = col;
+        else if (/^(kelas|class)$/.test(h)) cols.kelas = col;
+        else if (/^(rfid|uid|no kartu|kartu)$/.test(h)) cols.rfid = col;
+        else if (/wa|whatsapp/.test(h)) cols.parentWa = col;
+      });
+      if (!cols.name || !cols.studentId) {
+        throw new Error('Baris pertama wajib memiliki kolom "Nama" dan "NIS"');
+      }
+
+      const rows = [];
+      ws.eachRow((row, rowNumber) => {
+        if (rowNumber === 1) return;
+        const val = key => (cols[key] ? String(row.getCell(cols[key]).text || '').trim() : '');
+        const name = val('name');
+        const studentId = val('studentId');
+        if (!name && !studentId) return;
+        rows.push({
+          name,
+          studentId,
+          kelas: val('kelas'),
+          rfid: val('rfid').toUpperCase(),
+          parentWa: val('parentWa'),
+        });
+      });
+      if (!rows.length) throw new Error('Tidak ada data murid di file Excel');
+
+      const res = await importStudents(rows);
+      fetchStudents();
+      toast.success(`${res.added} murid berhasil diimpor${res.skipped.length ? `, ${res.skipped.length} dilewati` : ''}`, { duration: 5000 });
+      if (res.skipped.length) {
+        toast.error(
+          `${res.skipped.slice(0, 3).map(s => `Baris ${s.line}: ${s.reason}`).join('\n')}${res.skipped.length > 3 ? '\n...' : ''}`,
+          { duration: 8000 }
+        );
+      }
+      if (res.added) {
+        toast('Lengkapi foto wajah murid impor lewat tombol Edit agar bisa absen face recognition.', { icon: 'ℹ️', duration: 8000 });
+      }
+    } catch (err) {
+      toast.error(err.message || 'Gagal mengimpor file Excel');
+    }
+    setImporting(false);
   }
 
   async function handleDelete(id, name) {
@@ -316,6 +454,29 @@ export default function DaftarPage() {
             Daftarkan murid lengkap dengan nomor kartu RFID (tap via ESP32/ESP8266 atau USB) dan foto biometrik wajah.
           </p>
         </div>
+
+        <div style={{display:'flex', gap:8, flexWrap:'wrap'}}>
+          <button type="button" className="btn btn-outline" onClick={downloadTemplate}>
+            <Download size={16} /> Template
+          </button>
+          <label
+            className="btn btn-primary mb-0"
+            style={{
+              cursor: importing ? 'not-allowed' : 'pointer',
+              opacity: importing ? 0.6 : 1,
+              display: 'inline-flex', alignItems: 'center', gap: 6,
+            }}
+          >
+            {importing ? <><Loader size={16} className="spin" /> Mengimpor...</> : <><Upload size={16} /> Import Excel</>}
+            <input
+              type="file"
+              accept=".xlsx"
+              onChange={handleImportFile}
+              disabled={importing}
+              style={{ display: 'none' }}
+            />
+          </label>
+        </div>
       </div>
 
       <div className="daftar-layout">
@@ -373,14 +534,30 @@ export default function DaftarPage() {
                   videoConstraints={buildVideoConstraints(selectedCameraId, 320, 240, facingMode)}
                   className="webcam-sm"
                 />
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm-cam"
-                  onClick={capturePhoto}
-                  disabled={capturing || !modelsLoaded}
-                >
-                  {capturing ? <><Loader size={16} className="spin" /> Mendeteksi...</> : <><Camera size={16} /> Ambil Foto Wajah</>}
-                </button>
+                <div style={{ display: 'flex', gap: 8, width: '100%', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm-cam"
+                    style={{ flex: 1 }}
+                    onClick={capturePhoto}
+                    disabled={capturing || !modelsLoaded}
+                  >
+                    {capturing ? <><Loader size={16} className="spin" /> Mendeteksi...</> : <><Camera size={16} /> Ambil Foto</>}
+                  </button>
+                  <label
+                    className={`btn btn-outline btn-sm-cam mb-0 ${capturing || !modelsLoaded ? 'disabled' : ''}`}
+                    style={{ flex: 1, cursor: capturing || !modelsLoaded ? 'not-allowed' : 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                  >
+                    <Upload size={16} /> Upload Foto
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePhotoUpload}
+                      disabled={capturing || !modelsLoaded}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
+                </div>
               </>
             ) : (
               <div className="preview-wrap">
@@ -431,6 +608,20 @@ export default function DaftarPage() {
                   <input className="form-input" style={{marginTop:6}} value={form.kelas} onChange={e => setForm(f => ({...f, kelas: e.target.value}))} placeholder="Nama kelas" />
                 </div>
               )}
+            </div>
+
+            <div className="form-group">
+              <label>No. WhatsApp Orang Tua</label>
+              <input
+                type="tel"
+                className="form-input"
+                value={form.parentWa}
+                onChange={e => setForm(f => ({ ...f, parentWa: e.target.value }))}
+                placeholder="Contoh: 081234567890"
+              />
+              <span className="form-hint" style={{ fontSize: '0.75rem', color: 'var(--text2)' }}>
+                Notifikasi otomatis via Fonnte jika siswa Alpha atau Terlambat.
+              </span>
             </div>
 
             {/* Input Kartu RFID Canggih & Real-time */}
@@ -565,6 +756,11 @@ export default function DaftarPage() {
                           Belum ada RFID
                         </span>
                       )}
+                      {s.parentWa && (
+                        <span className="badge badge-light border" style={{ fontSize: '0.72rem' }} title="WhatsApp Orang Tua">
+                          📱 {s.parentWa}
+                        </span>
+                      )}
 
                       <button 
                         className="btn-link-action"
@@ -579,9 +775,25 @@ export default function DaftarPage() {
                     </div>
                   </div>
 
-                  <button className="icon-btn danger" onClick={() => handleDelete(s.id, s.name)} title="Hapus">
-                    <Trash2 size={16} />
-                  </button>
+                  <div className="d-flex align-items-center" style={{ gap: 6 }}>
+                    <button
+                      className="icon-btn"
+                      onClick={() => { setModalStudent(s); setModalMode('view'); }}
+                      title="Detail Murid"
+                    >
+                      <Eye size={16} />
+                    </button>
+                    <button
+                      className="icon-btn"
+                      onClick={() => { setModalStudent(s); setModalMode('edit'); }}
+                      title="Edit Murid"
+                    >
+                      <Pencil size={16} />
+                    </button>
+                    <button className="icon-btn danger" onClick={() => handleDelete(s.id, s.name)} title="Hapus">
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -667,6 +879,14 @@ export default function DaftarPage() {
           </div>
         </div>
       )}
+      {/* Modal Detail & Edit Murid */}
+      <StudentModal
+        student={modalStudent}
+        classes={classes}
+        initialMode={modalMode}
+        onClose={() => setModalStudent(null)}
+        onSaved={fetchStudents}
+      />
     </div>
   );
 }

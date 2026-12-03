@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import { Users, CheckCircle, Calendar, TrendingUp, Clock, School, ArrowRight } from 'lucide-react';
 import { getStudents, getAttendance, getSummary, getSettings } from '../api';
 
-function today() { return new Date().toISOString().slice(0, 10); }
+function today() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+}
 
 export default function DashboardPage() {
   const [stats, setStats] = useState({ students: 0, hadirHariIni: 0, totalHadir: 0, terlambat: 0 });
@@ -21,20 +23,31 @@ export default function DashboardPage() {
   useEffect(() => {
     async function load() {
       try {
-        const [students, attendance, sum, sett] = await Promise.all([
-          getStudents(), getAttendance(today()), getSummary(), getSettings().catch(() => null)
+        const [students, attendance, allAttendance, sum, sett] = await Promise.all([
+          getStudents(), getAttendance(today()), getAttendance(), getSummary(), getSettings().catch(() => null)
         ]);
         const activeSett = sett || settings;
         if (sett) setSettings(prev => ({ ...prev, ...sett }));
         const jamTerlambat = activeSett.jamTerlambat || '07:30';
-        const terlambatCount = attendance.filter(
+        const jamPulang = activeSett.jamPulang || '14:00';
+
+        const isRecordHadir = (a) => {
+          const st = (a.status || '').toLowerCase();
+          if (st === 'sakit' || st === 'izin' || st === 'alpa' || st === 'alpha') return false;
+          const t = (a.time || '').replace('.', ':');
+          if (jamPulang && t > jamPulang && st !== 'tepat waktu' && st !== 'terlambat') return false;
+          return true;
+        };
+
+        const hadirTodayList = attendance.filter(isRecordHadir);
+        const terlambatCount = hadirTodayList.filter(
           a => a.status === 'Terlambat' || ((a.time || '').replace('.', ':') > jamTerlambat)
         ).length;
 
         setStats({
           students: students.length,
-          hadirHariIni: attendance.length,
-          totalHadir: sum.reduce((a, s) => a + s.totalHadir, 0),
+          hadirHariIni: hadirTodayList.length,
+          totalHadir: allAttendance.length,
           terlambat: terlambatCount,
         });
         setRecentAbsen(attendance.slice(0, 5));
@@ -123,8 +136,8 @@ export default function DashboardPage() {
             <div className="icon">
               <Calendar size={54} style={{ opacity: 0.25 }} />
             </div>
-            <Link to="/kelas" className="small-box-footer">
-              Lihat Daftar Kelas <ArrowRight size={13} />
+            <Link to="/rekap" className="small-box-footer">
+              Lihat Rekap Kehadiran <ArrowRight size={13} />
             </Link>
           </div>
         </div>
@@ -157,7 +170,14 @@ export default function DashboardPage() {
               ) : (
                 <ul className="products-list product-list-in-card pl-2 pr-2">
                   {recentAbsen.map(r => {
-                    const isLate = r.status === 'Terlambat' || ((r.time || '').replace('.', ':') > settings.jamTerlambat);
+                    const st = (r.status || '').toLowerCase();
+                    const t = (r.time || '').replace('.', ':');
+                    const isSakit = st === 'sakit';
+                    const isIzin = st === 'izin';
+                    const isAlpa = !isSakit && !isIzin && (st === 'alpa' || st === 'alpha' || (settings.jamPulang && t > settings.jamPulang));
+                    const isLate = !isSakit && !isIzin && !isAlpa && (r.status === 'Terlambat' || (t > settings.jamTerlambat));
+                    const badgeClass = isSakit ? 'badge-info' : isIzin ? 'badge-secondary' : isAlpa ? 'badge-danger' : isLate ? 'badge-warning' : 'badge-success';
+                    const badgeText = isSakit ? 'Sakit' : isIzin ? 'Izin' : isAlpa ? 'Alpha' : isLate ? 'Terlambat' : 'Tepat Waktu';
                     return (
                       <li key={r.id} className="item d-flex align-items-center justify-content-between py-2">
                         <div className="d-flex align-items-center" style={{ gap: 12 }}>
@@ -175,8 +195,8 @@ export default function DashboardPage() {
                             </div>
                           </div>
                         </div>
-                        <span className={`badge ${isLate ? 'badge-warning' : 'badge-success'} px-2 py-1`}>
-                          {isLate ? 'Terlambat' : 'Tepat Waktu'}
+                        <span className={`badge ${badgeClass} px-2 py-1`}>
+                          {badgeText}
                         </span>
                       </li>
                     );

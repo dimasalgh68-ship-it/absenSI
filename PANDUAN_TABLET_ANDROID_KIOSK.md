@@ -80,6 +80,6 @@ Anda juga bisa langsung menguji halaman beranda Kiosk 2 aplikasi melalui browser
 
 ### Fitur Halaman Beranda (`/portal`):
 * 🕒 Jam Digital & Kalender Indonesia Real-Time.
-* 📸 **Kartu 1 (Presensi Siswa):** Membuka `/tv` dengan sensor RFID & Kamera Wajah 0.5x Wide.
-* 🔐 **Kartu 2 (Panel Admin):** Membuka `/login` untuk pengelolaan data murid dan rekap.
-* 🔒 **Tombol Keluar Kiosk:** Membuka keypad PIN interaktif (Default PIN: `1234`).
+ **Kartu 1 (Presensi Siswa):** Membuka `/tv` dengan sensor RFID & Kamera Wajah 0.5x Wide.
+ **Kartu 2 (Panel Admin):** Membuka `/login` untuk pengelolaan data murid dan rekap.
+ **Tombol Keluar Kiosk:** Membuka keypad PIN interaktif (Default PIN: `1234`).

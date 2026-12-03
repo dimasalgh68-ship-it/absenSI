@@ -1,3 +1,5 @@
+import { enqueueAttendance, syncOfflineQueue } from './utils/offlineQueue';
+
 const BASE = '/api';
 
 export async function getClasses() {
@@ -49,6 +51,17 @@ export async function registerStudent(data) {
   return r.json();
 }
 
+export async function importStudents(students) {
+  const r = await fetch(`${BASE}/students/import`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ students }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || 'Gagal mengimpor murid');
+  return j;
+}
+
 export async function getStudentByRfid(rfid) {
   const r = await fetch(`${BASE}/students/rfid/${encodeURIComponent(rfid)}`);
   const j = await r.json();
@@ -72,7 +85,7 @@ export async function deleteStudent(id) {
   return r.json();
 }
 
-export async function recordAttendance(data) {
+export async function postAttendanceDirect(data) {
   const r = await fetch(`${BASE}/attendance`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -82,7 +95,60 @@ export async function recordAttendance(data) {
     const j = await r.json();
     throw Object.assign(new Error(j.error), { code: 'ALREADY', record: j.record });
   }
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    throw new Error(j.error || 'Gagal mencatat absensi');
+  }
   return r.json();
+}
+
+export async function recordAttendance(data) {
+  const nowHHMM = new Date().toLocaleTimeString('en-GB', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    enqueueAttendance(data);
+    return {
+      ok: true,
+      queued: true,
+      offline: true,
+      record: { time: nowHHMM, status: data.status },
+    };
+  }
+
+  try {
+    return await postAttendanceDirect(data);
+  } catch (err) {
+    if (err instanceof TypeError || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      enqueueAttendance(data);
+      return {
+        ok: true,
+        queued: true,
+        offline: true,
+        record: { time: nowHHMM, status: data.status },
+      };
+    }
+    throw err;
+  }
+}
+
+export async function syncPendingAttendance() {
+  return syncOfflineQueue(postAttendanceDirect);
+}
+
+export async function updateAttendanceStatus(id, status) {
+  const r = await fetch(`${BASE}/attendance/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || 'Gagal memperbarui status');
+  return j;
 }
 
 export async function getAttendance(date, kelas) {
@@ -119,6 +185,17 @@ export async function resetAttendance(type) {
     body: JSON.stringify({ type }),
   });
   return r.json();
+}
+
+export async function testFonnteWa(phone, token) {
+  const r = await fetch(`${BASE}/wa/test`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ phone, token }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || 'Gagal mengirim pesan tes WA');
+  return j;
 }
 
 export const BACKUP_URL = `${BASE}/backup`;

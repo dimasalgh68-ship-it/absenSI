@@ -167,7 +167,6 @@ export default function AbsenPage() {
       return;
     }
 
-    setUnregisteredCountdown(6);
     let count = 6;
     if (unregisteredInterval.current) clearInterval(unregisteredInterval.current);
 
@@ -215,6 +214,7 @@ export default function AbsenPage() {
             } else {
               if (settings.soundEnabled !== false) playSound('error');
               const uid = (data.rfid || data.uid || '').trim();
+              setUnregisteredCountdown(6);
               setUnregisteredCard({ uid });
               toast.error(`[ESP32/RFID] Kartu ${uid} belum terdaftar!`);
             }
@@ -273,6 +273,7 @@ export default function AbsenPage() {
       startRfidFaceVerification(student);
     } catch (err) {
       if (settings.soundEnabled !== false) playSound('error');
+      setUnregisteredCountdown(6);
       setUnregisteredCard({ uid: code });
       toast.error(err.message || 'Kartu RFID tidak terdaftar!');
       setCardCode('');
@@ -340,8 +341,9 @@ export default function AbsenPage() {
         stopScan();
         const confidence = Math.round((1 - distance) * 100);
         const photo = webcamRef.current?.getScreenshot();
-        const nowHHMM = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
+        const nowHHMM = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false });
         const jamTerlambat = settings.jamTerlambat || '07:30';
+        const jamPulang = settings.jamPulang || '14:00';
 
         // Rekam kehadiran ke backend dengan metode RFID + Face
         try {
@@ -356,7 +358,8 @@ export default function AbsenPage() {
           });
 
           const savedTime = recRes?.record?.time || nowHHMM;
-          const savedStatus = recRes?.record?.status || (savedTime > jamTerlambat ? 'Terlambat' : 'Tepat Waktu');
+          const computedStatus = savedTime > jamPulang ? 'Alpa' : (savedTime > jamTerlambat ? 'Terlambat' : 'Tepat Waktu');
+          const savedStatus = recRes?.record?.status || computedStatus;
 
           setResult({
             status: 'hadir',
@@ -520,8 +523,9 @@ export default function AbsenPage() {
       const info = JSON.parse(match.label);
       const confidence = Math.round((1 - match.distance) * 100);
       const photo = webcamRef.current?.getScreenshot();
-      const nowHHMM = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
+      const nowHHMM = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false });
       const jamTerlambat = settings.jamTerlambat || '07:30';
+      const jamPulang = settings.jamPulang || '14:00';
 
       try {
         const recRes = await recordAttendance({
@@ -534,7 +538,8 @@ export default function AbsenPage() {
           rfid: info.rfid || null,
         });
         const savedTime = recRes?.record?.time || nowHHMM;
-        const savedStatus = recRes?.record?.status || (savedTime > jamTerlambat ? 'Terlambat' : 'Tepat Waktu');
+        const computedStatus = savedTime > jamPulang ? 'Alpa' : (savedTime > jamTerlambat ? 'Terlambat' : 'Tepat Waktu');
+        const savedStatus = recRes?.record?.status || computedStatus;
 
         setResult({ status: 'hadir', ...info, confidence, method: 'face_only', photo, time: savedTime, attendanceStatus: savedStatus });
         if (settings.soundEnabled !== false) playSound('success');
